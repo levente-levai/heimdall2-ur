@@ -37,10 +37,41 @@ via a documented CLI.
 
 ## Recommended approach
 
-Python 3.11+, OpenCV for IO and overlay. Wrap Ultralytics' source handling if convenient
-but keep it behind your own `MediaSource` interface. Use dataclasses/pydantic for
-`FrameContext` and config. `typer` or `argparse` for the CLI. Package name
+Python 3.12 (the GB10's version; 3.11+ floor). OpenCV for IO and overlay. Wrap
+Ultralytics' source handling if convenient but keep it behind your own `MediaSource`
+interface. Use a plain `slots` dataclass for `FrameContext` (per-frame hot path) and
+pydantic for config (validated once). `typer` or `argparse` for the CLI. Package name
 `heimdall_vision`; adopt the layout in the epic overview §9.
+
+## Performance & dependency notes
+
+OpenCV can silently hit pathological slow paths — treat performance as a day-one concern,
+not a later optimisation. Decisions that shape this spike:
+
+- **Pin OpenCV to `opencv-python-headless >=4.9,<5`.** The 4.x line is the mature,
+  best-supported one; v3 is EOL and v5 (2025) is too new to baseline. Headless avoids GUI
+  deps on the server. **Do not build the OpenCV CUDA modules** — on this box (`sm_121`
+  Blackwell + CUDA 13) that path is bleeding-edge, and `cv2.cuda` is a backwater regardless;
+  GPU compute belongs to the ML runtime (PyTorch / TensorRT / ONNX Runtime) in later spikes.
+- **Keep `cv2` off the pixel hot path.** Primitive draws (rects, lines, `putText`) are fine.
+  **Mask / alpha compositing must be vectorized NumPy or done on the GPU (torch) — never a
+  Python per-pixel loop.** (Later, masks arrive already on the GPU from the segmenter, so
+  composite there and pull only the finished frame to CPU.)
+- **`FrameContext` is a plain `slots` dataclass, not pydantic** — it is constructed every
+  frame. Validate the run config once with pydantic; never validate per frame.
+- **The eval harness includes a primitive-op micro-benchmark** — mask/alpha overlay,
+  `resize`, `cvtColor`, and **decode fps** — measured on the GB10. This is the tripwire that
+  catches a silently-slow `cv2` path before it becomes load-bearing.
+- **Decode is the real multi-stream cliff, not overlays.** OpenCV's CPU ffmpeg decode
+  bottlenecks first. Keep `MediaSource` the single swap seam so a hardware-decode backend
+  (**PyNvVideoCodec** / DALI — no NVIDIA GStreamer plugins are installed here) can slot in
+  later without touching feature code. Include decode fps in the benchmark above.
+- **RTSP acceptance needs a real stream.** Mocked `cv2.VideoCapture` covers CI, but
+  "runs on all five inputs" is only satisfied live — stand up a local RTSP loopback
+  (mediamtx, or an `ffmpeg` / GStreamer test source) as the documented manual smoke.
+- **Dataset access:** UFPR-ALPR is free but access-gated (request required); RodoSol-ALPR is
+  the lower-friction fallback the spec allows. Ship small synthetic fixtures so tests never
+  depend on the real download.
 
 ## Deliverables
 
