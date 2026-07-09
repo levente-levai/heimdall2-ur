@@ -251,6 +251,7 @@ class RTSPSource(OpenCVCaptureSource):
                     sleep(self.reconnect_delay_s)
                     continue
 
+                attempts_left = self.reconnect_attempts
                 fps = float(metadata.get("fps", 0.0)) if metadata else 0.0
                 timestamp_ms = capture.get(cv2.CAP_PROP_POS_MSEC)
                 if timestamp_ms and timestamp_ms > 0:
@@ -308,4 +309,3 @@ def create_media_source(
             reconnect_delay_s=reconnect_delay_s,
         )
     raise ValueError(f"Unsupported media source kind: {kind}")
-

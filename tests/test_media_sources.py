@@ -2,6 +2,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from heimdall_vision.io import (
     ImageDirectorySource,
@@ -79,3 +80,80 @@ def test_usb_and_rtsp_sources_use_capture_boundary(monkeypatch) -> None:
     assert len(rtsp_frames) == 1
     assert rtsp_frames[0].metadata["source_type"] == "rtsp"
 
+
+def test_rtsp_reconnect_budget_resets_after_success(monkeypatch) -> None:
+    outcomes = iter([True, False, True, False, True, False, True])
+
+    class FakeCapture:
+        def __init__(self, _target):
+            pass
+
+        def isOpened(self):
+            return True
+
+        def read(self):
+            try:
+                ok = next(outcomes)
+            except StopIteration:
+                pytest.fail("RTSP source requested more frames than expected")
+            if not ok:
+                return False, None
+            return True, np.zeros((8, 8, 3), dtype=np.uint8)
+
+        def get(self, _prop):
+            return 0
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr("heimdall_vision.io.sources.cv2.VideoCapture", FakeCapture)
+
+    frames = list(
+        RTSPSource(
+            url="rtsp://example.local/stream",
+            max_frames=4,
+            reconnect_attempts=1,
+            reconnect_delay_s=0,
+        )
+    )
+
+    assert [frame.frame_id for frame in frames] == [0, 1, 2, 3]
+
+
+def test_rtsp_reconnect_budget_stops_after_consecutive_failures(monkeypatch) -> None:
+    outcomes = iter([True, False, False, False, True])
+
+    class FakeCapture:
+        def __init__(self, _target):
+            pass
+
+        def isOpened(self):
+            return True
+
+        def read(self):
+            try:
+                ok = next(outcomes)
+            except StopIteration:
+                pytest.fail("RTSP source requested more frames than expected")
+            if not ok:
+                return False, None
+            return True, np.zeros((8, 8, 3), dtype=np.uint8)
+
+        def get(self, _prop):
+            return 0
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr("heimdall_vision.io.sources.cv2.VideoCapture", FakeCapture)
+
+    frames = list(
+        RTSPSource(
+            url="rtsp://example.local/stream",
+            max_frames=2,
+            reconnect_attempts=2,
+            reconnect_delay_s=0,
+        )
+    )
+
+    assert [frame.frame_id for frame in frames] == [0]
