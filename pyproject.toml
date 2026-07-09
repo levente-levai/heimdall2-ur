@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heimdall-vision"
+version = "0.1.0"
+description = "Foundation and evaluation harness for the Heimdall camera-vision spikes."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [
+  { name = "Heimdall contributors" }
+]
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python-headless>=4.9,<5",
+  "pydantic>=2.6,<3",
+  "PyYAML>=6,<7"
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8,<9"
+]
+
+[project.scripts]
+heimdall-vision = "heimdall_vision.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+

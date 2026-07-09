@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+.venv/
+venv/
+env/
+
+# Local datasets and captured media are intentionally untracked.
+data/*
+!data/.gitkeep
+
+# Generated runtime artifacts.
+reports/artifacts/
+reports/**/*.html
+reports/**/*.json
+reports/**/*.jsonl
+reports/**/*.mp4
+reports/**/*.avi
+reports/**/*.mov
+reports/**/*.png
+reports/**/*.jpg
+reports/**/*.jpeg
+reports/**/*.webp
+
