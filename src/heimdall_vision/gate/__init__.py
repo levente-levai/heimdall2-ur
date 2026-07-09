@@ -9,6 +9,7 @@ from heimdall_vision.gate.access import (
 )
 from heimdall_vision.gate.aggregation import GateEventAggregator
 from heimdall_vision.gate.size import GateSizeEstimator, GateSizeStage, SizeEstimate
+from heimdall_vision.gate.stages import NoOpPlateReader, NoOpVehicleDetector, PlateReaderStage, VehicleDetectionStage
 
 __all__ = [
     "AccessDecision",
@@ -17,7 +18,11 @@ __all__ = [
     "GateEventAggregator",
     "GateSizeEstimator",
     "GateSizeStage",
+    "NoOpPlateReader",
+    "NoOpVehicleDetector",
+    "PlateReaderStage",
     "SizeEstimate",
+    "VehicleDetectionStage",
     "hash_plate_text",
     "sanitize_gate_event_payload",
 ]
