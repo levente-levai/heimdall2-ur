@@ -11,3 +11,12 @@ def test_sample_configs_validate() -> None:
         assert config.name
         assert config.device.type in {"cpu", "cuda", "auto"}
 
+
+def test_gate_config_validates() -> None:
+    config = load_config("config/gate-phase1.yaml")
+
+    assert config.pipeline == "gate"
+    assert config.output.gate_events_jsonl_path is not None
+    assert config.gate.vehicle_model.provider == "fake"
+    assert config.gate.calibration.pixel_width_m == 0.02
+    assert [bucket.name for bucket in config.gate.size_buckets] == ["small", "mid", "large"]

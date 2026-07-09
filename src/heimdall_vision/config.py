@@ -39,6 +39,7 @@ class OutputConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     jsonl_path: Path | None = None
+    gate_events_jsonl_path: Path | None = None
     annotated_dir: Path | None = None
     video_path: Path | None = None
     display: bool = False
@@ -66,17 +67,117 @@ class DatasetConfig(BaseModel):
     split: str | None = None
 
 
+class GateModelConfig(BaseModel):
+    """Lazy-loaded model settings for the gate pipeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Literal["fake", "ultralytics", "fastalpr", "none"] = "fake"
+    model_path: Path | None = None
+    confidence_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
+    device: Literal["cpu", "cuda", "auto"] | None = None
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+class GateSizeBucketConfig(BaseModel):
+    """Vehicle size bucket in approximate metres."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Literal["small", "mid", "large"]
+    min_length_m: float = Field(default=0.0, ge=0.0)
+    max_length_m: float | None = Field(default=None, gt=0.0)
+    min_width_m: float = Field(default=0.0, ge=0.0)
+    max_width_m: float | None = Field(default=None, gt=0.0)
+
+
+class GateCalibrationConfig(BaseModel):
+    """Fixed gate calibration for Spike 2 size estimation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["pixel_scale", "homography"] = "pixel_scale"
+    pixel_width_m: float | None = Field(default=None, gt=0.0)
+    pixel_height_m: float | None = Field(default=None, gt=0.0)
+    image_to_ground_homography: list[list[float]] | None = None
+    reference_note: str | None = None
+
+    @field_validator("image_to_ground_homography")
+    @classmethod
+    def homography_is_3x3(cls, value: list[list[float]] | None) -> list[list[float]] | None:
+        if value is None:
+            return None
+        if len(value) != 3 or any(len(row) != 3 for row in value):
+            raise ValueError("image_to_ground_homography must be a 3x3 matrix")
+        return value
+
+
+class GateAccessConfig(BaseModel):
+    """Access rule-stub settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    allowlist: list[str] = Field(default_factory=list)
+    denylist: list[str] = Field(default_factory=list)
+    default_decision: Literal["allow", "deny", "review"] = "review"
+    identity_hook_enabled: bool = False
+
+
+class PrivacyConfig(BaseModel):
+    """At-rest privacy controls for plate-bearing artifacts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hash_plates_at_rest: bool = True
+    hash_salt: str = "heimdall-spike-2"
+    redact_plate_text: bool = True
+    redacted_placeholder: str = "<plate:redacted>"
+
+
+class GateAggregationConfig(BaseModel):
+    """Gate-event aggregation thresholds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    iou_threshold: float = Field(default=0.3, ge=0.0, le=1.0)
+    max_missing_frames: int = Field(default=3, ge=0)
+    min_event_frames: int = Field(default=1, gt=0)
+
+
+class GateConfig(BaseModel):
+    """Spike 2 gate pipeline settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    vehicle_model: GateModelConfig = Field(default_factory=GateModelConfig)
+    plate_model: GateModelConfig = Field(default_factory=GateModelConfig)
+    alternative_ocr_model: GateModelConfig | None = None
+    calibration: GateCalibrationConfig = Field(default_factory=GateCalibrationConfig)
+    size_buckets: list[GateSizeBucketConfig] = Field(
+        default_factory=lambda: [
+            GateSizeBucketConfig(name="small", min_length_m=0.0, max_length_m=4.2),
+            GateSizeBucketConfig(name="mid", min_length_m=4.2, max_length_m=5.0),
+            GateSizeBucketConfig(name="large", min_length_m=5.0),
+        ]
+    )
+    access: GateAccessConfig = Field(default_factory=GateAccessConfig)
+    privacy: PrivacyConfig = Field(default_factory=PrivacyConfig)
+    aggregation: GateAggregationConfig = Field(default_factory=GateAggregationConfig)
+
+
 class RunConfig(BaseModel):
     """Top-level run configuration."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = "heimdall-vision-run"
+    pipeline: Literal["pass_through", "gate"] = "pass_through"
     input: InputConfig
     output: OutputConfig = Field(default_factory=OutputConfig)
     device: DeviceConfig = Field(default_factory=DeviceConfig)
     eval: EvalConfig = Field(default_factory=EvalConfig)
     dataset: DatasetConfig | None = None
+    gate: GateConfig = Field(default_factory=GateConfig)
     model_paths: dict[str, Path] = Field(default_factory=dict)
     thresholds: dict[str, float] = Field(default_factory=dict)
 
