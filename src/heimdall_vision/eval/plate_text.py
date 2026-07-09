@@ -23,7 +23,6 @@ class PlateTextComparison:
     ground_truth: str
     family: PlateFamily
     lax_match: bool
-    strict_match: bool
     cer: float
 
 
@@ -33,22 +32,16 @@ class PlateTextMetricBucket:
 
     count: int = 0
     lax_matches: int = 0
-    strict_matches: int = 0
     cer_sum: float = 0.0
 
     def add(self, comparison: PlateTextComparison) -> None:
         self.count += 1
         self.lax_matches += int(comparison.lax_match)
-        self.strict_matches += int(comparison.strict_match)
         self.cer_sum += comparison.cer
 
     @property
     def lax_accuracy(self) -> float:
         return self.lax_matches / self.count if self.count else 0.0
-
-    @property
-    def strict_accuracy(self) -> float:
-        return self.strict_matches / self.count if self.count else 0.0
 
     @property
     def mean_cer(self) -> float:
@@ -58,9 +51,7 @@ class PlateTextMetricBucket:
         return {
             "count": self.count,
             "lax_matches": self.lax_matches,
-            "strict_matches": self.strict_matches,
             "lax_accuracy": self.lax_accuracy,
-            "strict_accuracy": self.strict_accuracy,
             "mean_cer": self.mean_cer,
         }
 
@@ -115,14 +106,11 @@ def compare_plate_text(predicted: str | None, ground_truth: str) -> PlateTextCom
 
     predicted_lax = lax_normalize_plate_text(predicted)
     ground_truth_lax = lax_normalize_plate_text(ground_truth)
-    predicted_strict = strict_canonical_plate_text(predicted)
-    ground_truth_strict = strict_canonical_plate_text(ground_truth)
     return PlateTextComparison(
         predicted=predicted,
         ground_truth=ground_truth,
         family=classify_plate_family(ground_truth),
         lax_match=predicted_lax == ground_truth_lax,
-        strict_match=predicted_strict == ground_truth_strict,
         cer=character_error_rate(predicted_lax, ground_truth_lax),
     )
 

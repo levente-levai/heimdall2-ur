@@ -172,14 +172,13 @@ def _metrics_bullets(metrics: dict[str, Any]) -> str:
     overall = metrics["overall"]
     lines = [
         f"- Lax accuracy: `{overall['lax_accuracy']:.2%}` (`{overall['lax_matches']}` / `{overall['count']}`)",
-        f"- Strict accuracy: `{overall['strict_accuracy']:.2%}` (`{overall['strict_matches']}` / `{overall['count']}`)",
         f"- Mean CER: `{overall['mean_cer']:.4f}`",
         "- Per-family:",
     ]
     for family, bucket in metrics["by_family"].items():
         lines.append(
             f"  - `{family}`: lax `{bucket['lax_accuracy']:.2%}`, "
-            f"strict `{bucket['strict_accuracy']:.2%}`, CER `{bucket['mean_cer']:.4f}`, n=`{bucket['count']}`"
+            f"CER `{bucket['mean_cer']:.4f}`, n=`{bucket['count']}`"
         )
     return "\n".join(lines)
 

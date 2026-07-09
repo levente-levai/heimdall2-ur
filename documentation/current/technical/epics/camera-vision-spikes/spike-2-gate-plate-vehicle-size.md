@@ -53,7 +53,7 @@ the real allocation engine, the app.
 - Size estimator + **gate-calibration config schema** (example included).
 - Access rule stub + config (allow/deny list, identity hook).
 - Demo script + annotated video, and a JSONL gate-event log.
-- Results report — **Phase 1 provisional** (unidata OCR: lax/strict/CER per family,
+- Results report — **Phase 1 provisional** (unidata OCR: lax accuracy + CER per family,
   detection sanity, GB10 model-load smoke) plus a **Phase 2 final** report (size-class
   confusion matrix, live FPS, robust HU accuracy) produced once the missing data lands.
 
@@ -68,7 +68,7 @@ checks behind Phase 2.
 - Full gate pipeline implemented end to end (detection → plate read → size estimate →
   access decision → consolidated gate event), all logic **unit-tested with fake model
   wrappers** (no GPU needed in CI).
-- **Plate OCR read accuracy on `data/unidata/`**, reported as **lax / strict / CER, overall
+- **Plate OCR read accuracy on `data/unidata/`**, reported as **lax accuracy / CER, overall
   and per plate family** (see Plate-text scoring). Report as-is; this is a **coverage sanity
   check, not a pass/fail bar** — 10 watermarked stills are not a statistical sample, and the
   watermark is a non-representative confound.
@@ -89,21 +89,21 @@ checks behind Phase 2.
 
 ## Plate-text scoring
 
-Report three metrics, broken down **per plate family** (legacy `LLL-NNN` / post-2022
+Report two metrics, broken down **per plate family** (legacy `LLL-NNN` / post-2022
 `AA XX-NNN` / special) as well as overall:
 
 - **Lax accuracy** *(the operational bar)* — match after uppercasing and stripping all
   non-alphanumerics (`AA CT-910` → `AACT910`). Ignores spacing / hyphen / case. This is what
   access control actually needs, since the allow-list match runs on this canonical form.
-- **Strict accuracy** — exact match of the canonical string (uppercase, trim, collapse
-  internal whitespace to one space; separators must match). "Read the plate exactly as
-  written."
 - **CER** — character error rate, `Levenshtein(pred, gt) / len(gt)` on the lax-normalized
   strings; a continuous companion, far more informative than binary accuracy on a ~10-image
   set (where each image is worth 10 percentage points).
 
-The ≥ 90% acceptance target is measured on **lax**; strict and CER are reported alongside.
-Ground truth stays **verbatim** in `annotations.json` — normalize only at scoring time.
+The ≥ 90% acceptance target is measured on **lax**; CER is reported alongside. Strict
+separator-sensitive scoring is intentionally omitted because OCR engines generally emit bare
+alphanumerics, and special plate formats cannot be reconstructed generally without baking
+test-set answers into the metric. Ground truth stays **verbatim** in `annotations.json` —
+normalize only at scoring time.
 
 ## Data
 

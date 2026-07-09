@@ -39,11 +39,10 @@ def test_plate_family_comes_from_verbatim_ground_truth(ground_truth: str, family
     assert classify_plate_family(ground_truth) == family
 
 
-def test_compare_plate_text_reports_lax_strict_and_cer() -> None:
+def test_compare_plate_text_reports_lax_and_cer() -> None:
     comparison = compare_plate_text("aact910", "AA CT-910")
 
     assert comparison.lax_match is True
-    assert comparison.strict_match is False
     assert comparison.family == "post_2022"
     assert comparison.cer == 0.0
 
@@ -65,5 +64,7 @@ def test_evaluate_plate_text_pairs_returns_aggregate_only_metrics() -> None:
 
     assert record["overall"]["count"] == 4
     assert record["overall"]["lax_matches"] == 3
+    assert "strict_matches" not in record["overall"]
+    assert "strict_accuracy" not in record["overall"]
     assert set(record["by_family"]) == {"legacy", "post_2022", "special"}
     assert record["by_family"]["special"]["count"] == 2

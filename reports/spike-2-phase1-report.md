@@ -10,12 +10,11 @@
 
 - Status: `completed`
 - Lax accuracy: `60.00%` (`6` / `10`)
-- Strict accuracy: `0.00%` (`0` / `10`)
 - Mean CER: `0.2690`
 - Per-family:
-  - `legacy`: lax `66.67%`, strict `0.00%`, CER `0.1389`, n=`6`
-  - `post_2022`: lax `0.00%`, strict `0.00%`, CER `0.9286`, n=`2`
-  - `special`: lax `100.00%`, strict `0.00%`, CER `0.0000`, n=`2`
+  - `legacy`: lax `66.67%`, CER `0.1389`, n=`6`
+  - `post_2022`: lax `0.00%`, CER `0.9286`, n=`2`
+  - `special`: lax `100.00%`, CER `0.0000`, n=`2`
 
 ## Detection Sanity
 
@@ -28,7 +27,6 @@
 
 - Status: `unavailable`
 - Lax accuracy: `0.00%` (`0` / `0`)
-- Strict accuracy: `0.00%` (`0` / `0`)
 - Mean CER: `0.0000`
 - Per-family:
 - Error: `PaddleOCR installed, but PaddlePaddle runtime is unavailable: ModuleNotFoundError: No module named 'paddle'`
@@ -37,6 +35,7 @@
 
 - Unidata is a watermarked, string-level still-image seed set; metrics are a coverage sanity check.
 - Size accuracy and live-FPS acceptance are deferred to Phase 2 calibrated gate footage.
+- Strict separator-sensitive scoring was removed; Phase 1 reports lax accuracy + CER only.
 
 ## GB10 Model-Stack Smoke
 

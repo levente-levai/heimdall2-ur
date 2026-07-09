@@ -59,5 +59,6 @@ def test_spike2_phase1_report_is_aggregate_only(tmp_path: Path) -> None:
     text = report_path.read_text(encoding="utf-8")
 
     assert "Lax accuracy" in text
+    assert "Strict accuracy" not in text
     assert "AA CT-910" not in text
     assert report_path.with_suffix(".json").exists()
