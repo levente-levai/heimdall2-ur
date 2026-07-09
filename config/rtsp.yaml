@@ -1,0 +1,17 @@
+name: pass-through-rtsp
+input:
+  kind: rtsp
+  location: rtsp://127.0.0.1:8554/heimdall-smoke
+  source_id: rtsp-loopback
+  max_frames: 300
+  reconnect_attempts: 3
+  reconnect_delay_s: 1.0
+output:
+  jsonl_path: reports/artifacts/rtsp/results.jsonl
+  video_path: reports/artifacts/rtsp/annotated.mp4
+eval:
+  enabled: true
+  report_path: reports/spike-1-rtsp-report.md
+device:
+  type: cpu
+

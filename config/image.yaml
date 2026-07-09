@@ -1,0 +1,14 @@
+name: pass-through-image
+input:
+  kind: image
+  location: data/samples/image.jpg
+  source_id: sample-image
+output:
+  jsonl_path: reports/artifacts/image/results.jsonl
+  annotated_dir: reports/artifacts/image/annotated
+eval:
+  enabled: true
+  report_path: reports/spike-1-image-report.md
+device:
+  type: cpu
+

@@ -1,0 +1,15 @@
+name: pass-through-usb
+input:
+  kind: usb
+  location: 0
+  source_id: usb-0
+  max_frames: 300
+output:
+  jsonl_path: reports/artifacts/usb/results.jsonl
+  video_path: reports/artifacts/usb/annotated.mp4
+eval:
+  enabled: true
+  report_path: reports/spike-1-usb-report.md
+device:
+  type: cpu
+

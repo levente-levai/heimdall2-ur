@@ -1,0 +1,16 @@
+name: pass-through-image-dir
+input:
+  kind: image_dir
+  location: data/samples/images
+  source_id: sample-image-dir
+  directory_fps: 2.0
+  max_frames: 100
+output:
+  jsonl_path: reports/artifacts/image-dir/results.jsonl
+  annotated_dir: reports/artifacts/image-dir/annotated
+eval:
+  enabled: true
+  report_path: reports/spike-1-image-dir-report.md
+device:
+  type: cpu
+
