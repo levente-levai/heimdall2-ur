@@ -120,16 +120,19 @@ class OutputManager:
         annotated_dir: str | Path | None = None,
         video_path: str | Path | None = None,
         display: bool = False,
+        overwrite: bool = True,
         renderer: OverlayRenderer | None = None,
     ) -> None:
         self.jsonl_sink = JsonlSink(jsonl_path) if jsonl_path else None
         self.annotated_dir = Path(annotated_dir) if annotated_dir else None
         self.video_path = Path(video_path) if video_path else None
         self.display = display
+        self.overwrite = overwrite
         self.renderer = renderer or OverlayRenderer()
         self._video_writer: cv2.VideoWriter | None = None
 
     def open(self) -> "OutputManager":
+        self._check_overwrite_allowed()
         if self.jsonl_sink is not None:
             self.jsonl_sink.open()
         if self.annotated_dir is not None:
@@ -166,6 +169,16 @@ class OutputManager:
     def _needs_overlay(self) -> bool:
         return self.annotated_dir is not None or self.video_path is not None or self.display
 
+    def _check_overwrite_allowed(self) -> None:
+        if self.overwrite:
+            return
+        if self.jsonl_sink is not None and self.jsonl_sink.path.exists():
+            _raise_overwrite_error(self.jsonl_sink.path)
+        if self.video_path is not None and self.video_path.exists():
+            _raise_overwrite_error(self.video_path)
+        if self.annotated_dir is not None and self.annotated_dir.exists() and any(self.annotated_dir.iterdir()):
+            _raise_overwrite_error(self.annotated_dir)
+
     def _write_video_frame(self, image: np.ndarray, context: FrameContext) -> None:
         if self.video_path is None:
             return
@@ -191,3 +204,9 @@ class OutputManager:
     def __exit__(self, *_exc: object) -> None:
         self.close()
 
+
+def _raise_overwrite_error(path: Path) -> None:
+    raise FileExistsError(
+        f"Output path already exists and overwrite is false: {path}. "
+        "Set output.overwrite: true or clear the path before rerunning."
+    )

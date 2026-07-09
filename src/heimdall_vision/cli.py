@@ -24,6 +24,7 @@ def run_pass_through(config: RunConfig) -> RunMetrics:
         annotated_dir=config.output.annotated_dir,
         video_path=config.output.video_path,
         display=config.output.display,
+        overwrite=config.output.overwrite,
     ) as outputs:
         for frame in source:
             context = pipeline.run_frame(FrameContext(frame=frame))

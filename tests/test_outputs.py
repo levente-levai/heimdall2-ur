@@ -3,6 +3,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from heimdall_vision.output import JsonlSink, OutputManager, OverlayRenderer
 from heimdall_vision.pipeline import Detection, Frame, FrameContext
@@ -48,3 +49,28 @@ def test_output_manager_writes_annotated_image(tmp_path: Path) -> None:
     image_path = annotated_dir / "000000.jpg"
     assert image_path.exists()
     assert cv2.imread(str(image_path)) is not None
+
+
+def test_output_manager_rejects_existing_jsonl_when_overwrite_false(tmp_path: Path) -> None:
+    jsonl_path = tmp_path / "results.jsonl"
+    jsonl_path.write_text("{}\n", encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="output.overwrite: true"):
+        OutputManager(jsonl_path=jsonl_path, overwrite=False).open()
+
+
+def test_output_manager_rejects_existing_video_when_overwrite_false(tmp_path: Path) -> None:
+    video_path = tmp_path / "annotated.mp4"
+    video_path.write_bytes(b"existing")
+
+    with pytest.raises(FileExistsError, match=str(video_path)):
+        OutputManager(video_path=video_path, overwrite=False).open()
+
+
+def test_output_manager_rejects_nonempty_annotated_dir_when_overwrite_false(tmp_path: Path) -> None:
+    annotated_dir = tmp_path / "annotated"
+    annotated_dir.mkdir()
+    (annotated_dir / "000000.jpg").write_bytes(b"existing")
+
+    with pytest.raises(FileExistsError, match="clear the path"):
+        OutputManager(annotated_dir=annotated_dir, overwrite=False).open()
