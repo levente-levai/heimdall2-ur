@@ -122,6 +122,7 @@ class OutputManager:
         self,
         *,
         jsonl_path: str | Path | None = None,
+        gate_events_jsonl_path: str | Path | None = None,
         annotated_dir: str | Path | None = None,
         video_path: str | Path | None = None,
         display: bool = False,
@@ -129,6 +130,7 @@ class OutputManager:
         renderer: OverlayRenderer | None = None,
     ) -> None:
         self.jsonl_sink = JsonlSink(jsonl_path) if jsonl_path else None
+        self.gate_events_sink = JsonlSink(gate_events_jsonl_path) if gate_events_jsonl_path else None
         self.annotated_dir = Path(annotated_dir) if annotated_dir else None
         self.video_path = Path(video_path) if video_path else None
         self.display = display
@@ -140,6 +142,8 @@ class OutputManager:
         self._check_overwrite_allowed()
         if self.jsonl_sink is not None:
             self.jsonl_sink.open()
+        if self.gate_events_sink is not None:
+            self.gate_events_sink.open()
         if self.annotated_dir is not None:
             self.annotated_dir.mkdir(parents=True, exist_ok=True)
         if self.video_path is not None:
@@ -149,6 +153,8 @@ class OutputManager:
     def write(self, context: FrameContext) -> None:
         if self.jsonl_sink is not None:
             self.jsonl_sink.write_context(context)
+        if self.gate_events_sink is not None:
+            self._write_gate_events(context)
 
         if not self._needs_overlay():
             return
@@ -165,6 +171,8 @@ class OutputManager:
     def close(self) -> None:
         if self.jsonl_sink is not None:
             self.jsonl_sink.close()
+        if self.gate_events_sink is not None:
+            self.gate_events_sink.close()
         if self._video_writer is not None:
             self._video_writer.release()
             self._video_writer = None
@@ -179,6 +187,8 @@ class OutputManager:
             return
         if self.jsonl_sink is not None and self.jsonl_sink.path.exists():
             _raise_overwrite_error(self.jsonl_sink.path)
+        if self.gate_events_sink is not None and self.gate_events_sink.path.exists():
+            _raise_overwrite_error(self.gate_events_sink.path)
         if self.video_path is not None and self.video_path.exists():
             _raise_overwrite_error(self.video_path)
         if self.annotated_dir is not None and self.annotated_dir.exists() and any(self.annotated_dir.iterdir()):
@@ -196,6 +206,21 @@ class OutputManager:
             if not self._video_writer.isOpened():
                 raise RuntimeError(f"Could not open video writer: {self.video_path}")
         self._video_writer.write(image)
+
+    def _write_gate_events(self, context: FrameContext) -> None:
+        if self.gate_events_sink is None:
+            return
+        for event in context.events:
+            if event.kind != "gate_event":
+                continue
+            self.gate_events_sink.write_record(
+                {
+                    "frame_id": context.frame.frame_id,
+                    "timestamp_s": context.frame.timestamp_s,
+                    "source_id": context.frame.source_id,
+                    **event.to_record(),
+                }
+            )
 
     def _display_frame(self, image: np.ndarray) -> None:
         try:

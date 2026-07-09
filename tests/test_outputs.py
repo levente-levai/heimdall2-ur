@@ -51,6 +51,21 @@ def test_output_manager_writes_annotated_image(tmp_path: Path) -> None:
     assert cv2.imread(str(image_path)) is not None
 
 
+def test_output_manager_writes_gate_event_jsonl(tmp_path: Path) -> None:
+    path = tmp_path / "gate-events.jsonl"
+    context = _context()
+    context.add_event("gate_event", {"event_id": "gate-1", "plate_hash": "abc"})
+    context.add_event("debug", {"ignored": True})
+
+    with OutputManager(gate_events_jsonl_path=path) as outputs:
+        outputs.write(context)
+
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert record["kind"] == "gate_event"
+    assert record["payload"]["event_id"] == "gate-1"
+    assert "ignored" not in record["payload"]
+
+
 def test_output_manager_rejects_existing_jsonl_when_overwrite_false(tmp_path: Path) -> None:
     jsonl_path = tmp_path / "results.jsonl"
     jsonl_path.write_text("{}\n", encoding="utf-8")

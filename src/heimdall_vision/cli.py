@@ -21,6 +21,7 @@ def run_pass_through(config: RunConfig) -> RunMetrics:
     metrics.start()
     with OutputManager(
         jsonl_path=config.output.jsonl_path,
+        gate_events_jsonl_path=config.output.gate_events_jsonl_path,
         annotated_dir=config.output.annotated_dir,
         video_path=config.output.video_path,
         display=config.output.display,
@@ -28,6 +29,9 @@ def run_pass_through(config: RunConfig) -> RunMetrics:
     ) as outputs:
         for frame in source:
             context = pipeline.run_frame(FrameContext(frame=frame))
+            outputs.write(context)
+            metrics.record(context)
+        for context in pipeline.finalize():
             outputs.write(context)
             metrics.record(context)
     metrics.finish()

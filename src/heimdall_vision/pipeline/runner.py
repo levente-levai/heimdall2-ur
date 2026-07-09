@@ -23,3 +23,10 @@ class Pipeline:
             context.stage_latencies_ms[stage.name] = elapsed_ms
         return context
 
+    def finalize(self) -> list[FrameContext]:
+        """Flush stages that buffer cross-frame results."""
+
+        contexts: list[FrameContext] = []
+        for stage in self.stages:
+            contexts.extend(stage.finalize())
+        return contexts
