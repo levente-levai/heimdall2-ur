@@ -43,3 +43,37 @@ def test_pipeline_finalize_flushes_stage_contexts() -> None:
     finalized = pipeline.finalize()
 
     assert finalized[0].events[0].kind == "gate_event"
+
+
+def test_pipeline_finalize_runs_downstream_stages() -> None:
+    frame = Frame(
+        frame_id=1,
+        timestamp_s=0.0,
+        image=np.zeros((8, 8, 3), dtype=np.uint8),
+        source_id="test",
+    )
+
+    class FinalizingStage(Stage):
+        name = "finalizing"
+
+        def process(self, context: FrameContext) -> FrameContext:
+            self.context = context
+            return context
+
+        def finalize(self) -> list[FrameContext]:
+            return [self.context]
+
+    class DownstreamStage(Stage):
+        name = "downstream"
+
+        def process(self, context: FrameContext) -> FrameContext:
+            context.metadata["downstream_finalize_seen"] = True
+            return context
+
+    pipeline = Pipeline([FinalizingStage(), DownstreamStage()])
+    pipeline.run_frame(FrameContext(frame=frame))
+
+    finalized = pipeline.finalize()
+
+    assert finalized[0].metadata["downstream_finalize_seen"] is True
+    assert "downstream" in finalized[0].stage_latencies_ms
