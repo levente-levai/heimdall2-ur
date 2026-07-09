@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
-from typing import Callable
 
 import cv2
 import numpy as np
@@ -136,7 +136,8 @@ def _benchmark_synthetic_decode(
 ) -> BenchmarkResult:
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "decode-smoke.mp4"
-        writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (width, height))
+        video_writer_fourcc = getattr(cv2, "VideoWriter_fourcc")
+        writer = cv2.VideoWriter(str(path), video_writer_fourcc(*"mp4v"), 30.0, (width, height))
         if not writer.isOpened():
             raise RuntimeError("Could not create synthetic decode benchmark video")
         frame = np.zeros((height, width, 3), dtype=np.uint8)

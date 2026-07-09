@@ -28,7 +28,7 @@ class JsonlSink:
         self.path = Path(path)
         self._handle: TextIO | None = None
 
-    def open(self) -> "JsonlSink":
+    def open(self) -> JsonlSink:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._handle = self.path.open("w", encoding="utf-8")
         return self
@@ -47,7 +47,7 @@ class JsonlSink:
             self._handle.close()
             self._handle = None
 
-    def __enter__(self) -> "JsonlSink":
+    def __enter__(self) -> JsonlSink:
         return self.open()
 
     def __exit__(self, *_exc: object) -> None:

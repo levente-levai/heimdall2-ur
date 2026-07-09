@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 
-
 BBoxXYXY = tuple[float, float, float, float]
 
 

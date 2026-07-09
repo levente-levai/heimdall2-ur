@@ -12,7 +12,6 @@ import cv2
 
 from heimdall_vision.pipeline import Frame
 
-
 IMAGE_EXTENSIONS = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
 
 

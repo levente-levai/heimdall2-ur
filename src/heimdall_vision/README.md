@@ -19,6 +19,14 @@ Run with one of the sample configs:
 .venv/bin/heimdall-vision --config config/image.yaml
 ```
 
+Run the focused checks:
+
+```bash
+.venv/bin/pytest
+.venv/bin/ruff check
+.venv/bin/mypy src
+```
+
 Each run can emit:
 
 - JSONL records: one serialized `FrameContext` per frame.
@@ -118,4 +126,3 @@ your site's preferred RTSP test pipeline and keep `config/rtsp.yaml` pointed at
 UFPR-ALPR is access-gated, so tests use synthetic sidecar/JSON fixtures. RodoSol-ALPR
 is the lower-friction fallback. Both adapters emit `DatasetSample` objects with image
 path, plate text, plate bbox, vehicle bbox, optional plate corners, and metadata.
-

@@ -11,7 +11,6 @@ from typing import Any
 from heimdall_vision.config import DatasetConfig
 from heimdall_vision.io import IMAGE_EXTENSIONS
 
-
 BBoxXYXY = tuple[float, float, float, float]
 Point = tuple[float, float]
 
@@ -129,7 +128,10 @@ class FlexibleAlprDatasetAdapter(DatasetAdapter):
         return samples
 
     def _sample_from_record(self, record: dict[str, Any]) -> DatasetSample:
-        image_path = Path(record.get("image_path") or record.get("file_name") or record.get("image"))
+        image_value = record.get("image_path") or record.get("file_name") or record.get("image")
+        if image_value is None:
+            raise ValueError("Dataset record is missing image_path, file_name, or image")
+        image_path = Path(image_value)
         if not image_path.is_absolute():
             image_path = self.root / image_path
         return DatasetSample(

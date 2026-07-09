@@ -11,7 +11,6 @@ import numpy as np
 from heimdall_vision.output.jsonl import JsonlSink
 from heimdall_vision.pipeline import Detection, FrameContext, Track
 
-
 ColorBGR = tuple[int, int, int]
 
 
@@ -137,7 +136,7 @@ class OutputManager:
         self.renderer = renderer or OverlayRenderer()
         self._video_writer: cv2.VideoWriter | None = None
 
-    def open(self) -> "OutputManager":
+    def open(self) -> OutputManager:
         self._check_overwrite_allowed()
         if self.jsonl_sink is not None:
             self.jsonl_sink.open()
@@ -191,7 +190,8 @@ class OutputManager:
         if self._video_writer is None:
             fps = float(context.frame.metadata.get("fps", 0.0) or 0.0) or 30.0
             height, width = image.shape[:2]
-            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            video_writer_fourcc = getattr(cv2, "VideoWriter_fourcc")
+            fourcc = video_writer_fourcc(*"mp4v")
             self._video_writer = cv2.VideoWriter(str(self.video_path), fourcc, fps, (width, height))
             if not self._video_writer.isOpened():
                 raise RuntimeError(f"Could not open video writer: {self.video_path}")
@@ -204,7 +204,7 @@ class OutputManager:
         except cv2.error as exc:
             raise RuntimeError("Display output requires an OpenCV build with GUI support") from exc
 
-    def __enter__(self) -> "OutputManager":
+    def __enter__(self) -> OutputManager:
         return self.open()
 
     def __exit__(self, *_exc: object) -> None:

@@ -60,7 +60,15 @@ def render_markdown_report(
     else:
         lines.append("| _none_ | 0.000 |")
 
-    lines.extend(["", "## Primitive Benchmarks", "", "| Operation | Iterations | Ops/s | Mean ms | Notes |", "|---|---:|---:|---:|---|"])
+    lines.extend(
+        [
+            "",
+            "## Primitive Benchmarks",
+            "",
+            "| Operation | Iterations | Ops/s | Mean ms | Notes |",
+            "|---|---:|---:|---:|---|",
+        ]
+    )
     if benchmarks:
         for benchmark in benchmarks:
             metadata = ", ".join(f"{key}={value}" for key, value in benchmark.metadata.items())
@@ -95,4 +103,3 @@ def _render_html(markdown: str) -> str:
             "</html>",
         ]
     )
-
