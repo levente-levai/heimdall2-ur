@@ -6,6 +6,7 @@ from heimdall_vision.eval.datasets import (
     DatasetSample,
     RodoSolAlprDatasetAdapter,
     UFPRAlprDatasetAdapter,
+    UnidataAlprDatasetAdapter,
     load_dataset,
 )
 from heimdall_vision.eval.metrics import RunMetrics
@@ -18,6 +19,7 @@ __all__ = [
     "RodoSolAlprDatasetAdapter",
     "RunMetrics",
     "UFPRAlprDatasetAdapter",
+    "UnidataAlprDatasetAdapter",
     "load_dataset",
     "render_markdown_report",
     "run_primitive_benchmarks",

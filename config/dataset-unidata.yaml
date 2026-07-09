@@ -1,0 +1,17 @@
+name: dataset-unidata
+input:
+  kind: image_dir
+  location: data/unidata/images
+  source_id: unidata-images
+  max_frames: 100
+output:
+  jsonl_path: reports/artifacts/dataset-unidata/results.jsonl
+  annotated_dir: reports/artifacts/dataset-unidata/annotated
+dataset:
+  kind: unidata
+  root: data/unidata
+eval:
+  enabled: true
+  report_path: reports/spike-2-unidata-report.md
+device:
+  type: cpu

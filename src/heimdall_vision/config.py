@@ -61,7 +61,7 @@ class DatasetConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["ufpr", "rodosol"]
+    kind: Literal["ufpr", "rodosol", "unidata"]
     root: Path
     split: str | None = None
 
@@ -110,4 +110,3 @@ def build_media_source(config: InputConfig) -> MediaSource:
         reconnect_attempts=config.reconnect_attempts,
         reconnect_delay_s=config.reconnect_delay_s,
     )
-
