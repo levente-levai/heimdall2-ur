@@ -7,6 +7,7 @@ import pytest
 from heimdall_vision.models import (
     FakePlateReader,
     FakeVehicleDetector,
+    FastAlprPlateReader,
     ModelLoadError,
     PlateRead,
     UltralyticsVehicleDetector,
@@ -84,3 +85,31 @@ def test_ultralytics_vehicle_detector_raises_model_load_error(monkeypatch: pytes
 
     with pytest.raises(ModelLoadError):
         UltralyticsVehicleDetector().detect(np.zeros((10, 10, 3), dtype=np.uint8))
+
+
+def test_fastalpr_plate_reader_offsets_vehicle_crop_results(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeFastAlpr:
+        def predict(self, image):
+            assert image.shape[:2] == (100, 100)
+            return [{"text": "AA CT-910", "confidence": 0.88, "bbox": [10, 20, 30, 10]}]
+
+    monkeypatch.setitem(sys.modules, "fast_alpr", SimpleNamespace(ALPR=FakeFastAlpr))
+    vehicle = VehicleDetectionResult(bbox_xyxy=(50.0, 60.0, 150.0, 160.0), label="car", confidence=0.9)
+
+    reads = FastAlprPlateReader(confidence_threshold=0.5).read(np.zeros((200, 240, 3), dtype=np.uint8), [vehicle])
+
+    assert len(reads) == 1
+    assert reads[0].text == "AA CT-910"
+    assert reads[0].confidence == 0.88
+    assert reads[0].bbox_xyxy == (60.0, 80.0, 90.0, 90.0)
+    assert reads[0].vehicle_bbox_xyxy == vehicle.bbox_xyxy
+
+
+def test_fastalpr_plate_reader_raises_model_load_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_import_error(_name: str):
+        raise ImportError("missing")
+
+    monkeypatch.setattr("heimdall_vision.models.fastalpr.importlib.import_module", raise_import_error)
+
+    with pytest.raises(ModelLoadError):
+        FastAlprPlateReader().read(np.zeros((10, 10, 3), dtype=np.uint8))
