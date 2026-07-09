@@ -83,4 +83,4 @@ def sanitize_gate_event_payload(payload: dict, privacy: PrivacyConfig) -> dict:
 
 def hash_plate_text(plate_text: str, *, salt: str) -> str:
     normalized = lax_normalize_plate_text(plate_text)
-    return hashlib.sha256(f"{salt}:{normalized}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{salt}:{normalized}".encode()).hexdigest()

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from heimdall_vision.cli import _build_plate_reader, _build_vehicle_detector
 from heimdall_vision.config import load_config
-from heimdall_vision.eval import evaluate_spike2_phase1, load_dataset, write_spike2_phase1_report
+from heimdall_vision.eval import OcrBenchmarkResult, evaluate_spike2_phase1, load_dataset, write_spike2_phase1_report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         alternative_reader=None,
         dataset_kind=config.dataset.kind,
     )
+    evaluation.alternative_ocr = _alternative_ocr_status()
     report_path = args.report or config.eval.report_path or Path("reports/spike-2-phase1-report.md")
     write_spike2_phase1_report(report_path, evaluation)
     print(f"report: {report_path}")
@@ -40,6 +41,24 @@ def main(argv: list[str] | None = None) -> int:
     print(f"primary_ocr.status: {evaluation.primary_ocr.status}")
     print(f"detection_rate: {evaluation.detection_sanity.sample_detection_rate:.2%}")
     return 0
+
+
+def _alternative_ocr_status() -> OcrBenchmarkResult:
+    try:
+        import paddleocr  # noqa: F401
+    except Exception as exc:
+        return OcrBenchmarkResult(status="unavailable", error=f"PaddleOCR unavailable: {type(exc).__name__}: {exc}")
+    try:
+        import paddle  # noqa: F401
+    except Exception as exc:
+        return OcrBenchmarkResult(
+            status="unavailable",
+            error=f"PaddleOCR installed, but PaddlePaddle runtime is unavailable: {type(exc).__name__}: {exc}",
+        )
+    return OcrBenchmarkResult(
+        status="available_not_benchmarked",
+        error="PaddleOCR runtime present; wrapper hook not implemented.",
+    )
 
 
 if __name__ == "__main__":

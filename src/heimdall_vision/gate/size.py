@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from heimdall_vision.config import GateCalibrationConfig, GateSizeBucketConfig
-from heimdall_vision.pipeline import Detection, FrameContext, Stage
+from heimdall_vision.pipeline import FrameContext, Stage
 from heimdall_vision.pipeline.context import BBoxXYXY
 
 
@@ -65,7 +65,11 @@ class GateSizeStage(Stage):
         self.estimator = estimator
 
     def process(self, context: FrameContext) -> FrameContext:
-        vehicles = [detection for detection in context.detections if detection.label in {"car", "truck", "bus", "motorcycle"}]
+        vehicles = [
+            detection
+            for detection in context.detections
+            if detection.label in {"car", "truck", "bus", "motorcycle"}
+        ]
         if not vehicles:
             return context
         vehicle = max(vehicles, key=lambda detection: detection.confidence or 0.0)

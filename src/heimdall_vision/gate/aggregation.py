@@ -8,7 +8,6 @@ from heimdall_vision.models import PlateRead
 from heimdall_vision.pipeline import Detection, FrameContext, Stage
 from heimdall_vision.pipeline.context import BBoxXYXY
 
-
 VEHICLE_LABELS = {"car", "truck", "bus", "motorcycle"}
 
 

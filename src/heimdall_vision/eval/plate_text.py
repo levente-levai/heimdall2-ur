@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
-
 
 _LEGACY_HU_RE = re.compile(r"^[A-Z]{3}-\d{3}$")
 _POST_2022_HU_RE = re.compile(r"^[A-Z]{2} [A-Z]{2}-\d{3}$")

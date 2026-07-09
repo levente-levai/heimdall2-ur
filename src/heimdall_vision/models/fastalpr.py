@@ -91,10 +91,10 @@ def _reads_from_result(
     records = _flatten_result(result)
     reads: list[PlateRead] = []
     for record in records:
-        text = _get_value(record, "text", "plate", "plate_text", "ocr", "number")
+        text = _text_from_record(record)
         if text is None:
             continue
-        confidence = float(_get_value(record, "confidence", "conf", "score", "ocr_confidence") or 0.0)
+        confidence = _confidence_from_record(record)
         bbox = _offset_bbox(_bbox_from_record(record), origin)
         reads.append(
             PlateRead(
@@ -131,10 +131,48 @@ def _get_value(record: Any, *names: str) -> Any:
     return None
 
 
+def _text_from_record(record: Any) -> str | None:
+    direct = _get_value(record, "text", "plate", "plate_text", "number")
+    if direct is not None:
+        return str(direct)
+    ocr = _get_value(record, "ocr")
+    nested = _get_value(ocr, "text", "plate", "plate_text", "number") if ocr is not None else None
+    return str(nested) if nested is not None else None
+
+
+def _confidence_from_record(record: Any) -> float:
+    direct = _get_value(record, "confidence", "conf", "score", "ocr_confidence")
+    if direct is not None:
+        return _confidence_to_float(direct)
+    ocr = _get_value(record, "ocr")
+    nested = _get_value(ocr, "confidence", "conf", "score", "ocr_confidence") if ocr is not None else None
+    if nested is not None:
+        return _confidence_to_float(nested)
+    detection = _get_value(record, "detection")
+    detection_confidence = _get_value(detection, "confidence", "conf", "score") if detection is not None else None
+    return _confidence_to_float(detection_confidence)
+
+
+def _confidence_to_float(raw: Any) -> float:
+    if raw is None:
+        return 0.0
+    if isinstance(raw, (list, tuple)):
+        values = [float(value) for value in raw]
+        return sum(values) / len(values) if values else 0.0
+    if hasattr(raw, "tolist"):
+        return _confidence_to_float(raw.tolist())
+    return float(raw)
+
+
 def _bbox_from_record(record: Any) -> BBoxXYXY | None:
     raw = _get_value(record, "bbox_xyxy", "bbox", "box", "plate_bbox")
     if raw is None:
+        detection = _get_value(record, "detection")
+        raw = _get_value(detection, "bbox_xyxy", "bbox", "box", "plate_bbox", "bounding_box")
+    if raw is None:
         return None
+    if all(hasattr(raw, name) for name in ("x1", "y1", "x2", "y2")):
+        return (float(raw.x1), float(raw.y1), float(raw.x2), float(raw.y2))
     if hasattr(raw, "tolist"):
         raw = raw.tolist()
     if not isinstance(raw, (list, tuple)) or len(raw) != 4:

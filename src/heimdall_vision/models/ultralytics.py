@@ -10,7 +10,6 @@ import numpy as np
 
 from heimdall_vision.models.base import ModelLoadError, VehicleDetectionResult
 
-
 DEFAULT_VEHICLE_CLASSES = {"car", "truck", "bus", "motorcycle"}
 
 

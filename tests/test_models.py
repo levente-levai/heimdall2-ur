@@ -105,6 +105,28 @@ def test_fastalpr_plate_reader_offsets_vehicle_crop_results(monkeypatch: pytest.
     assert reads[0].vehicle_bbox_xyxy == vehicle.bbox_xyxy
 
 
+def test_fastalpr_plate_reader_parses_nested_alpr_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeFastAlpr:
+        def predict(self, image):
+            return [
+                SimpleNamespace(
+                    detection=SimpleNamespace(
+                        confidence=0.8,
+                        bounding_box=SimpleNamespace(x1=1, y1=2, x2=11, y2=12),
+                    ),
+                    ocr=SimpleNamespace(text="MA0493", confidence=[0.9, 1.0]),
+                )
+            ]
+
+    monkeypatch.setitem(sys.modules, "fast_alpr", SimpleNamespace(ALPR=FakeFastAlpr))
+
+    reads = FastAlprPlateReader(confidence_threshold=0.0).read(np.zeros((20, 20, 3), dtype=np.uint8))
+
+    assert reads[0].text == "MA0493"
+    assert reads[0].confidence == 0.95
+    assert reads[0].bbox_xyxy == (1.0, 2.0, 11.0, 12.0)
+
+
 def test_fastalpr_plate_reader_raises_model_load_error(monkeypatch: pytest.MonkeyPatch) -> None:
     def raise_import_error(_name: str):
         raise ImportError("missing")

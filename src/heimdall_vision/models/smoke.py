@@ -118,11 +118,12 @@ def run_ultralytics_smoke(
     model_path: str = "yolo11n.pt",
     run_inference: bool = True,
 ) -> ModelSmokeCheck:
+    cuda_available = _torch_status().get("cuda_available")
     check = ModelSmokeCheck(
         name="ultralytics",
         available=importlib.util.find_spec("ultralytics") is not None,
         device_requested=device,
-        gpu_available=_torch_status().get("cuda_available"),
+        gpu_available=bool(cuda_available) if cuda_available is not None else None,
     )
     if not check.available:
         check.error = "Package is not installed."

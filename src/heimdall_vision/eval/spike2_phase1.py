@@ -86,7 +86,12 @@ def evaluate_spike2_phase1(
     """Evaluate current Phase 1 data as aggregate metrics only."""
 
     detection_sanity = DetectionSanity(sample_count=len(samples))
-    primary_ocr = _evaluate_ocr(samples=samples, reader=primary_reader, detector=detector, detection_sanity=detection_sanity)
+    primary_ocr = _evaluate_ocr(
+        samples=samples,
+        reader=primary_reader,
+        detector=detector,
+        detection_sanity=detection_sanity,
+    )
     alternative_ocr = None
     if alternative_reader is not None:
         alternative_ocr = _evaluate_ocr(samples=samples, reader=alternative_reader, detector=detector)
@@ -111,7 +116,10 @@ def write_spike2_phase1_report(path: str | Path, evaluation: Spike2Phase1Evaluat
     report_path = Path(path)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(render_spike2_phase1_markdown(evaluation), encoding="utf-8")
-    report_path.with_suffix(".json").write_text(json.dumps(evaluation.to_record(), indent=2, sort_keys=True), encoding="utf-8")
+    report_path.with_suffix(".json").write_text(
+        json.dumps(evaluation.to_record(), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
     return report_path
 
 
@@ -138,7 +146,8 @@ def render_spike2_phase1_markdown(evaluation: Spike2Phase1Evaluation) -> str:
     detection = evaluation.detection_sanity.to_record()
     lines.extend(
         [
-            f"- Samples with vehicle detections: `{detection['samples_with_vehicle_detection']}` / `{detection['sample_count']}`",
+            "- Samples with vehicle detections: "
+            f"`{detection['samples_with_vehicle_detection']}` / `{detection['sample_count']}`",
             f"- Total vehicle detections: `{detection['total_vehicle_detections']}`",
             f"- Detection rate: `{detection['sample_detection_rate']:.2%}`",
             f"- Errors: `{detection['errors']}`",
@@ -148,8 +157,9 @@ def render_spike2_phase1_markdown(evaluation: Spike2Phase1Evaluation) -> str:
             f"- Status: `{alternative['status']}`",
         ]
     )
-    if alternative.get("metrics"):
-        lines.append(_metrics_bullets(alternative["metrics"]))
+    alternative_metrics = alternative.get("metrics")
+    if isinstance(alternative_metrics, dict):
+        lines.append(_metrics_bullets(alternative_metrics))
     if alternative.get("error"):
         lines.append(f"- Error: `{alternative['error']}`")
     lines.extend(["", "## Notes", ""])
