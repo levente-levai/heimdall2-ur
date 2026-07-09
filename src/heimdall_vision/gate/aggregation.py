@@ -91,8 +91,10 @@ class GateEventAggregator(Stage):
     def finalize(self) -> list[FrameContext]:
         if self._last_context is None:
             return []
-        context = self._last_context
-        context.metadata["events_only"] = True
+        context = FrameContext(
+            frame=self._last_context.frame,
+            metadata={"events_only": True},
+        )
         for track in list(self._tracks):
             self._emit_if_ready(context, track)
             self._tracks.remove(track)

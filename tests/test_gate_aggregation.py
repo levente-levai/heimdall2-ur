@@ -66,3 +66,26 @@ def test_gate_event_aggregator_flushes_final_track_events_only() -> None:
 
     assert finalized[0].metadata["events_only"] is True
     assert finalized[0].events[0].payload["best_plate_text"] == "AA CT-910"
+
+
+def test_gate_event_aggregator_finalize_does_not_reemit_last_context_events() -> None:
+    aggregator = GateEventAggregator(max_missing_frames=0)
+    vehicle = Detection(bbox_xyxy=(10, 10, 50, 50), label="car", confidence=0.8)
+    aggregator.process(
+        _context(
+            1,
+            [vehicle],
+            [PlateRead(text="AA CT-910", confidence=0.95, vehicle_bbox_xyxy=vehicle.bbox_xyxy)],
+        )
+    )
+    last_processed = aggregator.process(_context(2))
+    finalized = aggregator.finalize()
+    event_ids = [
+        event.payload["event_id"]
+        for context in [last_processed, *finalized]
+        for event in context.events
+        if event.kind == "gate_event"
+    ]
+
+    assert event_ids == ["gate-1"]
+    assert len(event_ids) == len(set(event_ids))
