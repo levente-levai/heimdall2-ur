@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from heimdall_vision.config import RunConfig, build_media_source, load_config
-from heimdall_vision.eval import RunMetrics, run_primitive_benchmarks, write_report
+from heimdall_vision.eval import RunMetrics, load_dataset, run_primitive_benchmarks, write_report
 from heimdall_vision.output import OutputManager
 from heimdall_vision.pipeline import FrameContext, PassThroughStage, Pipeline
 
@@ -62,15 +62,23 @@ def main(argv: list[str] | None = None) -> int:
 
     if config.eval.enabled:
         report_path = config.eval.report_path or Path("reports") / f"{config.name}.md"
+        notes = [
+            "Pass-through foundation run; no ML feature logic is expected in Spike 1.",
+            "OpenCV is used for IO and primitive overlay only; ML GPU compute remains reserved for later runtimes.",
+        ]
+        if config.dataset is not None:
+            dataset_summary = load_dataset(config.dataset).summary()
+            notes.append(
+                "Dataset "
+                f"{config.dataset.kind} loaded {dataset_summary['sample_count']} samples "
+                f"from {dataset_summary['root']}."
+            )
         write_report(
             path=report_path,
             config=config,
             metrics=metrics,
             benchmarks=benchmarks,
-            notes=[
-                "Pass-through foundation run; no ML feature logic is expected in Spike 1.",
-                "OpenCV is used for IO and primitive overlay only; ML GPU compute remains reserved for later runtimes.",
-            ],
+            notes=notes,
         )
 
     print(f"run: {config.name}")
