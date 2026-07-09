@@ -3,48 +3,22 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from heimdall_vision.config import RunConfig, build_media_source, load_config
+from heimdall_vision.eval import RunMetrics, run_primitive_benchmarks, write_report
 from heimdall_vision.output import OutputManager
 from heimdall_vision.pipeline import FrameContext, PassThroughStage, Pipeline
 
 
-@dataclass(slots=True)
-class RunSummary:
-    """Small CLI summary before the richer eval harness is attached."""
-
-    run_name: str
-    input_kind: str
-    device: str
-    frames_processed: int = 0
-    stage_latencies_ms: dict[str, list[float]] = field(default_factory=dict)
-
-    def record(self, context: FrameContext) -> None:
-        self.frames_processed += 1
-        for stage_name, latency_ms in context.stage_latencies_ms.items():
-            self.stage_latencies_ms.setdefault(stage_name, []).append(latency_ms)
-
-    def stage_means_ms(self) -> dict[str, float]:
-        return {
-            stage_name: sum(values) / len(values)
-            for stage_name, values in self.stage_latencies_ms.items()
-            if values
-        }
-
-
-def run_pass_through(config: RunConfig) -> RunSummary:
+def run_pass_through(config: RunConfig) -> RunMetrics:
     """Run the configured source through the validation pipeline."""
 
     source = build_media_source(config.input)
     pipeline = Pipeline(stages=[PassThroughStage()])
-    summary = RunSummary(
-        run_name=config.name,
-        input_kind=config.input.kind,
-        device=config.device.type,
-    )
+    metrics = RunMetrics()
 
+    metrics.start()
     with OutputManager(
         jsonl_path=config.output.jsonl_path,
         annotated_dir=config.output.annotated_dir,
@@ -54,9 +28,10 @@ def run_pass_through(config: RunConfig) -> RunSummary:
         for frame in source:
             context = pipeline.run_frame(FrameContext(frame=frame))
             outputs.write(context)
-            summary.record(context)
+            metrics.record(context)
+    metrics.finish()
 
-    return summary
+    return metrics
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -75,14 +50,38 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     config = load_config(args.config)
-    summary = run_pass_through(config)
+    metrics = run_pass_through(config)
 
-    print(f"run: {summary.run_name}")
-    print(f"input: {summary.input_kind}")
-    print(f"device: {summary.device}")
-    print(f"frames_processed: {summary.frames_processed}")
-    for stage_name, mean_ms in summary.stage_means_ms().items():
+    benchmarks = []
+    if config.eval.primitive_benchmark:
+        decode_target = str(config.input.location) if config.input.kind == "video" else None
+        benchmarks = run_primitive_benchmarks(
+            iterations=config.eval.benchmark_frames,
+            decode_target=decode_target,
+        )
+
+    if config.eval.enabled:
+        report_path = config.eval.report_path or Path("reports") / f"{config.name}.md"
+        write_report(
+            path=report_path,
+            config=config,
+            metrics=metrics,
+            benchmarks=benchmarks,
+            notes=[
+                "Pass-through foundation run; no ML feature logic is expected in Spike 1.",
+                "OpenCV is used for IO and primitive overlay only; ML GPU compute remains reserved for later runtimes.",
+            ],
+        )
+
+    print(f"run: {config.name}")
+    print(f"input: {config.input.kind}")
+    print(f"device: {config.device.type}")
+    print(f"frames_processed: {metrics.frame_count}")
+    print(f"fps: {metrics.fps:.2f}")
+    for stage_name, mean_ms in metrics.stage_means_ms().items():
         print(f"stage_mean_ms.{stage_name}: {mean_ms:.3f}")
+    for benchmark in benchmarks:
+        print(f"benchmark.{benchmark.name}.ops_per_s: {benchmark.ops_per_s:.2f}")
     return 0
 
 
