@@ -55,7 +55,10 @@
 ## Phase 1 Acceptance
 
 - Full gate pipeline is implemented end to end with fake-backed CI coverage: detection -> plate read -> synthetic size estimate -> access decision -> consolidated gate event.
-- Event JSONL output redacts plate text and stores hashes instead of raw strings.
+- Event JSONL output redacts plate text and stores hashes instead of raw strings. Hashing now
+  requires `HEIMDALL_PLATE_HASH_SALT` at runtime; the report does not commit a salt value.
+- Plate hashes are pseudonymization-lite for the PoC because licence plates are low-entropy
+  identifiers, even with a secret salt.
 - Size estimator math is covered by deterministic synthetic tests for pixel-scale and homography calibration.
 - Current OCR/detection numbers above are provisional unidata sanity metrics only; they are not the Phase 2 pass/fail bar.
 

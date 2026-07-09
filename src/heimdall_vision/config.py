@@ -129,7 +129,7 @@ class PrivacyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     hash_plates_at_rest: bool = True
-    hash_salt: str = "heimdall-spike-2"
+    hash_salt_env: str = "HEIMDALL_PLATE_HASH_SALT"
     redact_plate_text: bool = True
     redacted_placeholder: str = "<plate:redacted>"
 

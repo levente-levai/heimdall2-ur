@@ -69,7 +69,8 @@ def test_build_pipeline_uses_gate_stages() -> None:
     ]
 
 
-def test_cli_runs_gate_pipeline_with_fakes(tmp_path: Path) -> None:
+def test_cli_runs_gate_pipeline_with_fakes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HEIMDALL_PLATE_HASH_SALT", "test-salt")
     image_path = tmp_path / "image.jpg"
     cv2.imwrite(str(image_path), np.zeros((80, 100, 3), dtype=np.uint8))
     config_path = tmp_path / "config.yaml"

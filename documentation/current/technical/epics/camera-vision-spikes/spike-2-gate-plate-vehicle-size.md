@@ -135,4 +135,6 @@ final acceptance report is produced in a follow-up run once the data arrives.
 
 - HU plate OCR may need fine-tuning (both legacy `LLL-NNN` and post-2022 formats).
 - Night / motion blur / oblique angle degrade OCR — capture varied conditions.
-- Compliance: hash plates at rest in stored artifacts (epic §8).
+- Compliance: hash plates at rest in stored artifacts (epic §8) with a secret salt supplied
+  via `HEIMDALL_PLATE_HASH_SALT`; do not commit a salt value. This is only
+  pseudonymization-lite for the PoC because licence plates are low-entropy identifiers.

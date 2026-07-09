@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass
 
 from heimdall_vision.config import GateAccessConfig, PrivacyConfig
@@ -75,7 +76,7 @@ def sanitize_gate_event_payload(payload: dict, privacy: PrivacyConfig) -> dict:
     ]
     raw_plate = str(raw_values[0]) if raw_values else None
     if raw_plate and privacy.hash_plates_at_rest:
-        payload["plate_hash"] = hash_plate_text(raw_plate, salt=privacy.hash_salt)
+        payload["plate_hash"] = hash_plate_text(raw_plate, salt=_resolve_hash_salt(privacy))
     if raw_plate:
         payload["plate_text"] = privacy.redacted_placeholder if privacy.redact_plate_text else raw_plate
     return payload
@@ -84,3 +85,13 @@ def sanitize_gate_event_payload(payload: dict, privacy: PrivacyConfig) -> dict:
 def hash_plate_text(plate_text: str, *, salt: str) -> str:
     normalized = lax_normalize_plate_text(plate_text)
     return hashlib.sha256(f"{salt}:{normalized}".encode()).hexdigest()
+
+
+def _resolve_hash_salt(privacy: PrivacyConfig) -> str:
+    salt = os.environ.get(privacy.hash_salt_env, "")
+    if not salt:
+        raise RuntimeError(
+            "Plate hashing is enabled but the configured salt environment variable "
+            f"{privacy.hash_salt_env!r} is unset or empty."
+        )
+    return salt
