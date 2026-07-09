@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
@@ -26,4 +27,3 @@ reports/**/*.png
 reports/**/*.jpg
 reports/**/*.jpeg
 reports/**/*.webp
-
