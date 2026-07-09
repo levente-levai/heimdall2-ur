@@ -18,10 +18,22 @@ Issue: <https://github.com/levente-levai/heimdahl2/issues/1>
 10. `b87812a docs: document stage extension workflow`
 11. This report commit.
 
+## Review Punch-list Commits
+
+1. `1ed24d4 fix(io): reset RTSP reconnect budget after successful frames`
+2. `c0b0f2e fix(io): keep image directory frame ids contiguous`
+3. `38ab009 fix(output): enforce overwrite safeguards`
+4. `daf1368 fix(eval): benchmark live decode targets with fallback`
+5. `6f42d55 docs: track mask overlay optimization for spike 4`
+6. `8dc2c1d chore: add lint and type tooling`
+7. This punch-list validation update.
+
 ## Commands Run
 
 ```bash
 .venv/bin/pytest
+.venv/bin/ruff check
+.venv/bin/mypy src
 .venv/bin/heimdall-vision --config config/image.yaml
 .venv/bin/heimdall-vision --config config/image-dir.yaml
 .venv/bin/heimdall-vision --config config/video.yaml
@@ -37,7 +49,21 @@ Sample media was generated locally under gitignored `data/`:
 
 ## Test Result
 
-`12 passed in 0.16s`
+- Original foundation run: `12 passed in 0.16s`.
+- Review punch-list run: `21 passed in 0.15s`.
+- Ruff: `All checks passed!`
+- Mypy: `Success: no issues found in 19 source files`.
+
+## Review Punch-list Validation
+
+| Item | Evidence |
+|---|---|
+| P1 RTSP reconnect budget | Mocked tests cover intermittent failures continuing and consecutive failures stopping. |
+| N1 image directory frame ids | Unreadable `.jpg` fixture is skipped while emitted frame ids stay contiguous. |
+| P2 overwrite guard | Tests cover existing JSONL, video path, and non-empty annotated directory with clear `overwrite=False` errors. |
+| P3 decode benchmark fallback | Tests cover reachable decode target metadata and unreachable target fallback to synthetic decode. |
+| P4 mask overlay follow-up | `TODO(spike-4)` added at the compositor and Spike 4 spec now carries the ROI-bounded blend follow-up. |
+| N2 lint/type tooling | `ruff check` and `mypy src` are configured, documented, and passing with pragmatic mypy settings. |
 
 ## Run Evidence
 
@@ -101,4 +127,3 @@ Dataset benchmark highlights from `reports/spike-1-dataset-rodosol-report.md`:
   future PyNvVideoCodec or DALI hardware decoder.
 - Display output is optional and requires a GUI-capable OpenCV build; the project is
   pinned to `opencv-python-headless` for the GB10/server environment.
-
