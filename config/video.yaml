@@ -1,0 +1,16 @@
+name: pass-through-video
+input:
+  kind: video
+  location: data/samples/clip.mp4
+  source_id: sample-video
+  max_frames: 300
+output:
+  jsonl_path: reports/artifacts/video/results.jsonl
+  video_path: reports/artifacts/video/annotated.mp4
+eval:
+  enabled: true
+  report_path: reports/spike-1-video-report.md
+  primitive_benchmark: true
+device:
+  type: cpu
+

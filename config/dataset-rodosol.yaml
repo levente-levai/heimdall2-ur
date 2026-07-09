@@ -1,0 +1,19 @@
+name: dataset-rodosol
+input:
+  kind: image_dir
+  location: data/rodosol/images
+  source_id: rodosol-images
+  max_frames: 100
+output:
+  jsonl_path: reports/artifacts/dataset-rodosol/results.jsonl
+  annotated_dir: reports/artifacts/dataset-rodosol/annotated
+dataset:
+  kind: rodosol
+  root: data/rodosol
+eval:
+  enabled: true
+  report_path: reports/spike-1-dataset-rodosol-report.md
+  primitive_benchmark: true
+device:
+  type: cpu
+

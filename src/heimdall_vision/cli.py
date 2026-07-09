@@ -1,0 +1,105 @@
+"""Command line entrypoint for the foundation harness."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from heimdall_vision.config import RunConfig, build_media_source, load_config
+from heimdall_vision.eval import RunMetrics, load_dataset, run_primitive_benchmarks, write_report
+from heimdall_vision.output import OutputManager
+from heimdall_vision.pipeline import FrameContext, PassThroughStage, Pipeline
+
+
+def run_pass_through(config: RunConfig) -> RunMetrics:
+    """Run the configured source through the validation pipeline."""
+
+    source = build_media_source(config.input)
+    pipeline = Pipeline(stages=[PassThroughStage()])
+    metrics = RunMetrics()
+
+    metrics.start()
+    with OutputManager(
+        jsonl_path=config.output.jsonl_path,
+        annotated_dir=config.output.annotated_dir,
+        video_path=config.output.video_path,
+        display=config.output.display,
+        overwrite=config.output.overwrite,
+    ) as outputs:
+        for frame in source:
+            context = pipeline.run_frame(FrameContext(frame=frame))
+            outputs.write(context)
+            metrics.record(context)
+    metrics.finish()
+
+    return metrics
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Run the Heimdall vision foundation harness.")
+    parser.add_argument(
+        "--config",
+        "-c",
+        type=Path,
+        required=True,
+        help="Path to a YAML run configuration.",
+    )
+    return parser
+
+
+def _decode_target_from_config(config: RunConfig) -> str | int | None:
+    if config.input.kind == "usb":
+        return int(config.input.location)
+    if config.input.kind in {"video", "rtsp"}:
+        return str(config.input.location)
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = load_config(args.config)
+    metrics = run_pass_through(config)
+
+    benchmarks = []
+    if config.eval.primitive_benchmark:
+        benchmarks = run_primitive_benchmarks(
+            iterations=config.eval.benchmark_frames,
+            decode_target=_decode_target_from_config(config),
+        )
+
+    if config.eval.enabled:
+        report_path = config.eval.report_path or Path("reports") / f"{config.name}.md"
+        notes = [
+            "Pass-through foundation run; no ML feature logic is expected in Spike 1.",
+            "OpenCV is used for IO and primitive overlay only; ML GPU compute remains reserved for later runtimes.",
+        ]
+        if config.dataset is not None:
+            dataset_summary = load_dataset(config.dataset).summary()
+            notes.append(
+                "Dataset "
+                f"{config.dataset.kind} loaded {dataset_summary['sample_count']} samples "
+                f"from {dataset_summary['root']}."
+            )
+        write_report(
+            path=report_path,
+            config=config,
+            metrics=metrics,
+            benchmarks=benchmarks,
+            notes=notes,
+        )
+
+    print(f"run: {config.name}")
+    print(f"input: {config.input.kind}")
+    print(f"device: {config.device.type}")
+    print(f"frames_processed: {metrics.frame_count}")
+    print(f"fps: {metrics.fps:.2f}")
+    for stage_name, mean_ms in metrics.stage_means_ms().items():
+        print(f"stage_mean_ms.{stage_name}: {mean_ms:.3f}")
+    for benchmark in benchmarks:
+        print(f"benchmark.{benchmark.name}.ops_per_s: {benchmark.ops_per_s:.2f}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
