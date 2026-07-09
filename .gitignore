@@ -15,6 +15,10 @@ env/
 data/*
 !data/.gitkeep
 
+# Downloaded model weights.
+*.pt
+*.onnx
+
 # Generated runtime artifacts.
 reports/artifacts/
 reports/**/*.html

@@ -4,7 +4,14 @@ import cv2
 import numpy as np
 
 from heimdall_vision.config import load_config
-from heimdall_vision.eval import RodoSolAlprDatasetAdapter, RunMetrics, run_primitive_benchmarks, write_report
+from heimdall_vision.eval import (
+    RodoSolAlprDatasetAdapter,
+    RunMetrics,
+    UnidataAlprDatasetAdapter,
+    load_dataset,
+    run_primitive_benchmarks,
+    write_report,
+)
 from heimdall_vision.pipeline import Frame, FrameContext
 
 
@@ -22,6 +29,43 @@ def test_dataset_adapter_sidecar_fixture(tmp_path: Path) -> None:
     assert len(samples) == 1
     assert samples[0].plate_text == "ABC123"
     assert samples[0].plate_bbox_xyxy == (1.0, 2.0, 4.0, 6.0)
+
+
+def test_unidata_adapter_loads_string_level_records(tmp_path: Path) -> None:
+    images = tmp_path / "images"
+    images.mkdir()
+    image_path = images / "sample.png"
+    cv2.imwrite(str(image_path), np.zeros((10, 12, 3), dtype=np.uint8))
+    (tmp_path / "annotations.json").write_text(
+        """
+{
+  "samples": [
+    {
+      "file_name": "images/sample.png",
+      "image_id": "sample",
+      "plate_text": "ABC-123",
+      "metadata": {"country": "Hungary", "source": "unidata"}
+    }
+  ]
+}
+""",
+        encoding="utf-8",
+    )
+
+    samples = UnidataAlprDatasetAdapter(tmp_path).load()
+
+    assert len(samples) == 1
+    assert samples[0].image_path == image_path
+    assert samples[0].plate_text == "ABC-123"
+    assert samples[0].plate_bbox_xyxy is None
+    assert samples[0].vehicle_bbox_xyxy is None
+    assert samples[0].metadata["dataset"] == "unidata"
+
+
+def test_load_dataset_maps_unidata(tmp_path: Path) -> None:
+    config = load_config_dict({"dataset": {"kind": "unidata", "root": str(tmp_path)}})
+
+    assert isinstance(load_dataset(config.dataset), UnidataAlprDatasetAdapter)
 
 
 def test_primitive_benchmarks_include_decode() -> None:
@@ -125,3 +169,9 @@ device:
     assert report_path.exists()
     assert report_path.with_suffix(".html").exists()
     assert "report-test" in report_path.read_text(encoding="utf-8")
+
+
+def load_config_dict(raw: dict) -> object:
+    from heimdall_vision.config import RunConfig
+
+    return RunConfig.model_validate({"input": {"kind": "image", "location": "image.jpg"}, **raw})

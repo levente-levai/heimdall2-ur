@@ -16,6 +16,11 @@ class Stage(ABC):
     def process(self, context: FrameContext) -> FrameContext:
         """Process one frame context and return it."""
 
+    def finalize(self) -> list[FrameContext]:
+        """Emit end-of-stream contexts, if the stage buffers results."""
+
+        return []
+
 
 class PassThroughStage(Stage):
     """No-op stage used to validate the foundation harness."""
@@ -25,4 +30,3 @@ class PassThroughStage(Stage):
     def process(self, context: FrameContext) -> FrameContext:
         context.metadata["pass_through"] = True
         return context
-

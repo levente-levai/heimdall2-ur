@@ -169,11 +169,23 @@ class RodoSolAlprDatasetAdapter(FlexibleAlprDatasetAdapter):
     dataset_name = "rodosol"
 
 
+class UnidataAlprDatasetAdapter(FlexibleAlprDatasetAdapter):
+    """Unidata HU seed-set adapter.
+
+    The current seed set is string-level only: image path + verbatim plate text, with no
+    plate or vehicle boxes.
+    """
+
+    dataset_name = "unidata"
+
+
 def load_dataset(config: DatasetConfig) -> DatasetAdapter:
     if config.kind == "ufpr":
         return UFPRAlprDatasetAdapter(config.root)
     if config.kind == "rodosol":
         return RodoSolAlprDatasetAdapter(config.root)
+    if config.kind == "unidata":
+        return UnidataAlprDatasetAdapter(config.root)
     raise ValueError(f"Unsupported dataset kind: {config.kind}")
 
 

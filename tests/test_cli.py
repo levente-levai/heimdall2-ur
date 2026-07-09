@@ -3,7 +3,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from heimdall_vision.cli import _decode_target_from_config, main
+from heimdall_vision.cli import _decode_target_from_config, build_pipeline, main
 from heimdall_vision.config import RunConfig
 
 
@@ -45,3 +45,72 @@ def test_cli_decode_target_selection_for_live_sources() -> None:
     assert _decode_target_from_config(rtsp_config) == "rtsp://example/stream"
     assert _decode_target_from_config(video_config) == "clip.mp4"
     assert _decode_target_from_config(image_config) is None
+
+
+def test_build_pipeline_uses_gate_stages() -> None:
+    config = RunConfig.model_validate(
+        {
+            "pipeline": "gate",
+            "input": {"kind": "image", "location": "image.jpg"},
+            "gate": {
+                "calibration": {"mode": "pixel_scale", "pixel_width_m": 0.01, "pixel_height_m": 0.02},
+            },
+        }
+    )
+
+    pipeline = build_pipeline(config)
+
+    assert [stage.name for stage in pipeline.stages] == [
+        "vehicle_detector",
+        "gate_size",
+        "plate_reader",
+        "gate_event_aggregator",
+        "gate_access",
+    ]
+
+
+def test_cli_runs_gate_pipeline_with_fakes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HEIMDALL_PLATE_HASH_SALT", "test-salt")
+    image_path = tmp_path / "image.jpg"
+    cv2.imwrite(str(image_path), np.zeros((80, 100, 3), dtype=np.uint8))
+    config_path = tmp_path / "config.yaml"
+    frames_path = tmp_path / "frames.jsonl"
+    events_path = tmp_path / "gate-events.jsonl"
+    config_path.write_text(
+        f"""
+name: gate-cli-test
+pipeline: gate
+input:
+  kind: image
+  location: {image_path}
+output:
+  jsonl_path: {frames_path}
+  gate_events_jsonl_path: {events_path}
+eval:
+  enabled: false
+device:
+  type: cpu
+gate:
+  vehicle_model:
+    provider: fake
+  plate_model:
+    provider: fake
+    options:
+      plate_text: AA CT-910
+  calibration:
+    mode: pixel_scale
+    pixel_width_m: 0.01
+    pixel_height_m: 0.02
+  access:
+    allowlist: [AA CT-910]
+""",
+        encoding="utf-8",
+    )
+
+    assert main(["--config", str(config_path)]) == 0
+
+    assert frames_path.exists()
+    event_text = events_path.read_text(encoding="utf-8")
+    assert "gate_event" in event_text
+    assert "AA CT-910" not in event_text
+    assert "<plate:redacted>" in event_text

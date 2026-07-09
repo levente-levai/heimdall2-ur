@@ -1,0 +1,44 @@
+name: spike-2-gate-phase1
+pipeline: gate
+input:
+  kind: image_dir
+  location: data/unidata/images
+  source_id: unidata-gate-sanity
+  max_frames: 100
+output:
+  jsonl_path: reports/artifacts/spike-2-phase1/frames.jsonl
+  gate_events_jsonl_path: reports/artifacts/spike-2-phase1/gate-events.jsonl
+  annotated_dir: reports/artifacts/spike-2-phase1/annotated
+dataset:
+  kind: unidata
+  root: data/unidata
+eval:
+  enabled: true
+  report_path: reports/spike-2-phase1-report.md
+device:
+  type: auto
+gate:
+  vehicle_model:
+    provider: fake
+    confidence_threshold: 0.25
+  plate_model:
+    provider: fake
+    confidence_threshold: 0.25
+  calibration:
+    mode: pixel_scale
+    pixel_width_m: 0.02
+    pixel_height_m: 0.02
+    reference_note: Synthetic Phase 1 calibration for deterministic pipeline smoke; real gate calibration is Phase 2.
+  access:
+    allowlist: []
+    denylist: []
+    default_decision: review
+    identity_hook_enabled: false
+  privacy:
+    hash_plates_at_rest: true
+    hash_salt_env: HEIMDALL_PLATE_HASH_SALT
+    redact_plate_text: true
+  aggregation:
+    iou_threshold: 0.3
+    max_missing_frames: 3
+    min_event_frames: 1
