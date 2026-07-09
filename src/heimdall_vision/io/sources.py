@@ -85,7 +85,8 @@ class ImageDirectorySource(MediaSource):
             raise FileNotFoundError(f"No supported images found in: {self.path}")
 
         timestamp_step = 1.0 / self.fps if self.fps > 0 else 0.0
-        for frame_id, image_path in enumerate(image_paths):
+        frame_id = 0
+        for image_path in image_paths:
             if self._limit_reached(frame_id):
                 break
             image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
@@ -102,6 +103,7 @@ class ImageDirectorySource(MediaSource):
                     "directory": str(self.path),
                 },
             )
+            frame_id += 1
 
 
 class OpenCVCaptureSource(MediaSource):

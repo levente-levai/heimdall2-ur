@@ -34,6 +34,19 @@ def test_image_and_directory_sources(tmp_path: Path) -> None:
     assert [frame.timestamp_s for frame in frames] == [0.0, 0.5]
 
 
+def test_image_directory_source_skips_unreadable_files_without_frame_id_gaps(tmp_path: Path) -> None:
+    image_dir = tmp_path / "frames"
+    image_dir.mkdir()
+    _write_image(image_dir / "00.jpg", value=1)
+    (image_dir / "01.jpg").write_text("not an image", encoding="utf-8")
+    _write_image(image_dir / "02.jpg", value=2)
+
+    frames = list(ImageDirectorySource(image_dir, fps=4.0))
+
+    assert [frame.frame_id for frame in frames] == [0, 1]
+    assert [frame.timestamp_s for frame in frames] == [0.0, 0.25]
+
+
 def test_video_file_source(tmp_path: Path) -> None:
     video_path = tmp_path / "clip.mp4"
     writer = cv2.VideoWriter(str(video_path), cv2.VideoWriter_fourcc(*"mp4v"), 5.0, (20, 16))
