@@ -164,7 +164,7 @@ no hard-coded paths/thresholds; (e) smoke tests pass. Acceptance thresholds belo
 |---|---|---|---|
 | 1 | [Foundation & evaluation harness](spike-1-foundation-eval-harness.md) | Low (enabling) | — |
 | 2 | [Gate: plate, vehicle, size & access](spike-2-gate-plate-vehicle-size.md) | Low–Moderate | 1 |
-| 3 | [World model: homography & floor-plan projection](spike-3-homography-world-model.md) | Moderate | 1 |
+| 3 | [World model: floor plan & camera calibration](spike-3-world-model.md) | Moderate | 1 |
 | 4 | [Spot occupancy](spike-4-spot-occupancy.md) | Moderate | 2, 3 |
 | 5 | [Bad-parking detection](spike-5-bad-parking.md) | Moderate | 4 |
 | 6 | [Multi-camera tracking & re-identification](spike-6-multicamera-tracking-reid.md) | Hard | 2, 3 |
