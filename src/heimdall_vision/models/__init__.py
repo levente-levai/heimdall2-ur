@@ -8,6 +8,7 @@ from heimdall_vision.models.base import (
     VehicleDetector,
 )
 from heimdall_vision.models.fakes import FakePlateReader, FakeVehicleDetector
+from heimdall_vision.models.ultralytics import UltralyticsVehicleDetector
 
 __all__ = [
     "FakePlateReader",
@@ -15,6 +16,7 @@ __all__ = [
     "ModelLoadError",
     "PlateRead",
     "PlateReader",
+    "UltralyticsVehicleDetector",
     "VehicleDetectionResult",
     "VehicleDetector",
 ]

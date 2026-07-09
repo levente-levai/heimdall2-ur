@@ -1,6 +1,17 @@
-import numpy as np
+import sys
+from types import SimpleNamespace
 
-from heimdall_vision.models import FakePlateReader, FakeVehicleDetector, PlateRead, VehicleDetectionResult
+import numpy as np
+import pytest
+
+from heimdall_vision.models import (
+    FakePlateReader,
+    FakeVehicleDetector,
+    ModelLoadError,
+    PlateRead,
+    UltralyticsVehicleDetector,
+    VehicleDetectionResult,
+)
 
 
 def test_fake_vehicle_detector_returns_scaled_bbox() -> None:
@@ -31,3 +42,45 @@ def test_fake_plate_reader_anchors_plate_to_vehicle() -> None:
             attributes={"model": "fake"},
         )
     ]
+
+
+def test_ultralytics_vehicle_detector_filters_vehicle_classes(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeBoxes:
+        xyxy = np.asarray([[1, 2, 3, 4], [5, 6, 7, 8]], dtype=float)
+        conf = np.asarray([0.8, 0.9], dtype=float)
+        cls = np.asarray([2, 0], dtype=float)
+
+    class FakeModel:
+        names = {0: "person", 2: "car"}
+
+        def __init__(self, model_path: str) -> None:
+            self.model_path = model_path
+
+        def predict(self, **kwargs):
+            assert kwargs["conf"] == 0.4
+            assert kwargs["device"] == "cpu"
+            return [SimpleNamespace(boxes=FakeBoxes())]
+
+    monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=FakeModel))
+
+    detector = UltralyticsVehicleDetector(model_path="model.pt", confidence_threshold=0.4, device="cpu")
+    detections = detector.detect(np.zeros((10, 10, 3), dtype=np.uint8))
+
+    assert detections == [
+        VehicleDetectionResult(
+            bbox_xyxy=(1.0, 2.0, 3.0, 4.0),
+            label="car",
+            confidence=0.8,
+            attributes={"model": "ultralytics", "class_id": 2},
+        )
+    ]
+
+
+def test_ultralytics_vehicle_detector_raises_model_load_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_import_error(_name: str):
+        raise ImportError("missing")
+
+    monkeypatch.setattr("heimdall_vision.models.ultralytics.importlib.import_module", raise_import_error)
+
+    with pytest.raises(ModelLoadError):
+        UltralyticsVehicleDetector().detect(np.zeros((10, 10, 3), dtype=np.uint8))
