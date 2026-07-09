@@ -95,10 +95,16 @@ class OverlayRenderer:
 
     def _composite_mask(self, image: np.ndarray, mask: np.ndarray, color: ColorBGR) -> None:
         if mask.shape[:2] != image.shape[:2]:
-            mask = cv2.resize(mask.astype("uint8"), (image.shape[1], image.shape[0]), interpolation=cv2.INTER_NEAREST)
+            mask = cv2.resize(
+                mask.astype("uint8"),
+                (image.shape[1], image.shape[0]),
+                interpolation=cv2.INTER_NEAREST,
+            )
         mask_bool = mask.astype(bool)
         if not mask_bool.any():
             return
+        # TODO(spike-4): real instance masks need an ROI-bounded blend, likely
+        # cv2.addWeighted or an in-place blend, to avoid full-frame boolean scatter cost.
         color_array = np.asarray(color, dtype=np.float32)
         alpha = np.float32(self.options.mask_alpha)
         pixels = image[mask_bool].astype(np.float32)

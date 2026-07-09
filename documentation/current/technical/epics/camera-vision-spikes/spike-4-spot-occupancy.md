@@ -60,3 +60,8 @@ occupancy labels.
 - Perspective occlusion: a near vehicle can hide a far spot — note multi-camera
   observation as the mitigation.
 - Accuracy inherits from Spike 3 homography quality.
+- Spike 1 benchmark found vectorized mask/alpha overlay is the slowest primitive
+  (~4.4 ms at 1280×720 on the GB10 sample run). When real instance masks arrive here,
+  replace the foundation renderer's full-frame boolean gather/scatter with an
+  ROI-bounded blend (for example `cv2.addWeighted`) or an in-place blend, and keep the
+  primitive benchmark as the regression target.
