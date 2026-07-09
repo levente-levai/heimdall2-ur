@@ -66,6 +66,20 @@ def test_output_manager_writes_gate_event_jsonl(tmp_path: Path) -> None:
     assert "ignored" not in record["payload"]
 
 
+def test_output_manager_events_only_context_skips_frame_jsonl(tmp_path: Path) -> None:
+    frames_path = tmp_path / "frames.jsonl"
+    events_path = tmp_path / "gate-events.jsonl"
+    context = _context()
+    context.metadata["events_only"] = True
+    context.add_event("gate_event", {"event_id": "gate-1"})
+
+    with OutputManager(jsonl_path=frames_path, gate_events_jsonl_path=events_path) as outputs:
+        outputs.write(context)
+
+    assert frames_path.read_text(encoding="utf-8") == ""
+    assert "gate-1" in events_path.read_text(encoding="utf-8")
+
+
 def test_output_manager_rejects_existing_jsonl_when_overwrite_false(tmp_path: Path) -> None:
     jsonl_path = tmp_path / "results.jsonl"
     jsonl_path.write_text("{}\n", encoding="utf-8")

@@ -33,7 +33,8 @@ def run_pass_through(config: RunConfig) -> RunMetrics:
             metrics.record(context)
         for context in pipeline.finalize():
             outputs.write(context)
-            metrics.record(context)
+            if not context.metadata.get("events_only"):
+                metrics.record(context)
     metrics.finish()
 
     return metrics

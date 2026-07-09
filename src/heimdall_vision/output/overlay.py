@@ -151,6 +151,11 @@ class OutputManager:
         return self
 
     def write(self, context: FrameContext) -> None:
+        if context.metadata.get("events_only"):
+            if self.gate_events_sink is not None:
+                self._write_gate_events(context)
+            return
+
         if self.jsonl_sink is not None:
             self.jsonl_sink.write_context(context)
         if self.gate_events_sink is not None:
