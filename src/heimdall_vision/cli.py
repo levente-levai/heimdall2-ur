@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from heimdall_vision.config import RunConfig, build_media_source, load_config
+from heimdall_vision.output import OutputManager
 from heimdall_vision.pipeline import FrameContext, PassThroughStage, Pipeline
 
 
@@ -44,9 +45,16 @@ def run_pass_through(config: RunConfig) -> RunSummary:
         device=config.device.type,
     )
 
-    for frame in source:
-        context = pipeline.run_frame(FrameContext(frame=frame))
-        summary.record(context)
+    with OutputManager(
+        jsonl_path=config.output.jsonl_path,
+        annotated_dir=config.output.annotated_dir,
+        video_path=config.output.video_path,
+        display=config.output.display,
+    ) as outputs:
+        for frame in source:
+            context = pipeline.run_frame(FrameContext(frame=frame))
+            outputs.write(context)
+            summary.record(context)
 
     return summary
 
@@ -80,4 +88,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
