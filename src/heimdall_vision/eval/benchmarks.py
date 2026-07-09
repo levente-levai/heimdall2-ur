@@ -97,8 +97,43 @@ def _benchmark_decode(
     height: int,
 ) -> BenchmarkResult:
     if decode_target is not None:
-        return _decode_capture(decode_target, iterations, {"source": str(decode_target)})
+        requested_source = str(decode_target)
+        try:
+            return _decode_capture(
+                decode_target,
+                iterations,
+                {
+                    "source": requested_source,
+                    "requested_source": requested_source,
+                    "fallback": False,
+                },
+            )
+        except RuntimeError as exc:
+            return _benchmark_synthetic_decode(
+                iterations=iterations,
+                width=width,
+                height=height,
+                requested_source=requested_source,
+                fallback_reason=str(exc),
+            )
 
+    return _benchmark_synthetic_decode(
+        iterations=iterations,
+        width=width,
+        height=height,
+        requested_source=None,
+        fallback_reason=None,
+    )
+
+
+def _benchmark_synthetic_decode(
+    *,
+    iterations: int,
+    width: int,
+    height: int,
+    requested_source: str | None,
+    fallback_reason: str | None,
+) -> BenchmarkResult:
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "decode-smoke.mp4"
         writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (width, height))
@@ -109,7 +144,16 @@ def _benchmark_decode(
             frame[:, :, 0] = index % 255
             writer.write(frame)
         writer.release()
-        return _decode_capture(str(path), iterations, {"source": "synthetic", "width": width, "height": height})
+        metadata: dict[str, object] = {
+            "source": "synthetic",
+            "requested_source": requested_source,
+            "fallback": requested_source is not None,
+            "width": width,
+            "height": height,
+        }
+        if fallback_reason is not None:
+            metadata["fallback_reason"] = fallback_reason
+        return _decode_capture(str(path), iterations, metadata)
 
 
 def _decode_capture(target: str | int, iterations: int, metadata: dict[str, object]) -> BenchmarkResult:
@@ -126,6 +170,8 @@ def _decode_capture(target: str | int, iterations: int, metadata: dict[str, obje
             count += 1
     finally:
         capture.release()
+    if count == 0:
+        raise RuntimeError(f"Decode benchmark source produced no frames: {target}")
     total_s = perf_counter() - started
     ops_per_s = count / total_s if total_s > 0 else 0.0
     return BenchmarkResult(
@@ -136,4 +182,3 @@ def _decode_capture(target: str | int, iterations: int, metadata: dict[str, obje
         mean_ms=(total_s / count) * 1000.0 if count > 0 else 0.0,
         metadata=metadata,
     )
-

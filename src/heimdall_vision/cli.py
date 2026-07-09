@@ -47,6 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _decode_target_from_config(config: RunConfig) -> str | int | None:
+    if config.input.kind == "usb":
+        return int(config.input.location)
+    if config.input.kind in {"video", "rtsp"}:
+        return str(config.input.location)
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -55,10 +63,9 @@ def main(argv: list[str] | None = None) -> int:
 
     benchmarks = []
     if config.eval.primitive_benchmark:
-        decode_target = str(config.input.location) if config.input.kind == "video" else None
         benchmarks = run_primitive_benchmarks(
             iterations=config.eval.benchmark_frames,
-            decode_target=decode_target,
+            decode_target=_decode_target_from_config(config),
         )
 
     if config.eval.enabled:

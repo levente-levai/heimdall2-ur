@@ -30,6 +30,67 @@ def test_primitive_benchmarks_include_decode() -> None:
     assert {"mask_alpha_overlay", "resize", "cvtColor", "decode_fps"} <= names
 
 
+def test_decode_benchmark_uses_reachable_target(monkeypatch) -> None:
+    class FakeCapture:
+        def __init__(self, target):
+            self.target = target
+            self.read_count = 0
+
+        def isOpened(self):
+            return True
+
+        def read(self):
+            if self.read_count >= 2:
+                return False, None
+            self.read_count += 1
+            return True, np.zeros((8, 8, 3), dtype=np.uint8)
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr("heimdall_vision.eval.benchmarks.cv2.VideoCapture", FakeCapture)
+
+    results = run_primitive_benchmarks(iterations=2, decode_target="rtsp://ok", width=64, height=48)
+    decode_result = next(result for result in results if result.name == "decode_fps")
+
+    assert decode_result.iterations == 2
+    assert decode_result.metadata["source"] == "rtsp://ok"
+    assert decode_result.metadata["requested_source"] == "rtsp://ok"
+    assert decode_result.metadata["fallback"] is False
+
+
+def test_decode_benchmark_falls_back_when_target_unavailable(monkeypatch) -> None:
+    requested_source = "rtsp://missing"
+
+    class FakeCapture:
+        def __init__(self, target):
+            self.target = target
+            self.read_count = 0
+
+        def isOpened(self):
+            return self.target != requested_source
+
+        def read(self):
+            if self.read_count >= 1:
+                return False, None
+            self.read_count += 1
+            return True, np.zeros((8, 8, 3), dtype=np.uint8)
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr("heimdall_vision.eval.benchmarks.cv2.VideoCapture", FakeCapture)
+
+    results = run_primitive_benchmarks(iterations=1, decode_target=requested_source, width=64, height=48)
+    decode_result = next(result for result in results if result.name == "decode_fps")
+
+    assert decode_result.iterations == 1
+    assert decode_result.metadata["source"] == "synthetic"
+    assert decode_result.metadata["requested_source"] == requested_source
+    assert decode_result.metadata["fallback"] is True
+    assert "Could not open" in str(decode_result.metadata["fallback_reason"])
+
+
 def test_report_writer(tmp_path: Path) -> None:
     config_path = tmp_path / "config.yaml"
     config_path.write_text(
@@ -64,4 +125,3 @@ device:
     assert report_path.exists()
     assert report_path.with_suffix(".html").exists()
     assert "report-test" in report_path.read_text(encoding="utf-8")
-
