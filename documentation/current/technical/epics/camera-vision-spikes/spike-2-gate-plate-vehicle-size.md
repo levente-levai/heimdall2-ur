@@ -53,19 +53,39 @@ the real allocation engine, the app.
 - Size estimator + **gate-calibration config schema** (example included).
 - Access rule stub + config (allow/deny list, identity hook).
 - Demo script + annotated video, and a JSONL gate-event log.
-- Results report: plate accuracy on the HU/EU sample set, size-class confusion matrix,
-  end-to-end latency.
+- Results report — **Phase 1 provisional** (unidata OCR: lax/strict/CER per family,
+  detection sanity, GB10 model-load smoke) plus a **Phase 2 final** report (size-class
+  confusion matrix, live FPS, robust HU accuracy) produced once the missing data lands.
 
 ## Acceptance criteria
 
-- On the HU seed set (`data/unidata/`) + public samples: **lax full-plate accuracy ≥ 90%**
-  on clear frontal HU plates *(provisional — the 10-image seed proves format coverage, not a
-  robust number)*, with **strict accuracy and CER reported alongside** (see Plate-text
-  scoring); **size class correct ≥ 85%**.
-- One consolidated gate event per vehicle (detect → read → size → decision), de-duplicated
-  across frames.
-- Runs **live at ≥ real-time on one stream** on the GB10.
-- Alternative OCR benchmarked against FastALPR on the HU set, with results recorded.
+Delivered in **two parts**. The current data (`data/unidata/`) is watermarked full-scene
+**stills** with plate text only — enough to build and exercise the whole pipeline, but not
+to validate size or live throughput. **Build everything now**; gate the data-dependent
+checks behind Phase 2.
+
+### Phase 1 — initial implementation (validate with current data)
+- Full gate pipeline implemented end to end (detection → plate read → size estimate →
+  access decision → consolidated gate event), all logic **unit-tested with fake model
+  wrappers** (no GPU needed in CI).
+- **Plate OCR read accuracy on `data/unidata/`**, reported as **lax / strict / CER, overall
+  and per plate family** (see Plate-text scoring). Report as-is; this is a **coverage sanity
+  check, not a pass/fail bar** — 10 watermarked stills are not a statistical sample, and the
+  watermark is a non-representative confound.
+- Vehicle detection produces sensible `Detection` records on the unidata full-scene images.
+- Alternative OCR benchmarked against FastALPR on the unidata set, results recorded.
+- **Model-stack smoke on the GB10**: Ultralytics + FastALPR load and run one inference (GPU
+  if available, else a documented CPU fallback).
+- Size estimator + gate-calibration schema implemented and **unit-tested on
+  synthetic/deterministic inputs** (the math is correct), even though real size *accuracy* is
+  Phase 2.
+
+### Phase 2 — final acceptance (data-gated; run when the missing data lands)
+- **Lax full-plate accuracy ≥ 90%** on clear frontal HU plates, on a larger real HU set.
+- **Size class correct ≥ 85%** with a confusion matrix, on calibrated gate footage with size
+  labels.
+- Runs **live at ≥ real-time on one stream** on the GB10 (gate video).
+- One consolidated gate event per vehicle across **real multi-frame** gate footage.
 
 ## Plate-text scoring
 
@@ -93,6 +113,23 @@ three plate families. **String-level only** (plate text, no bounding boxes), so 
 end-to-end OCR reads, not detection boxes. It is a smoke/seed set, not a statistical sample.
 Add UFPR-ALPR / RodoSol-ALPR for detection robustness, and more HU clips (varied
 lighting / angle / night) before the ≥ 90% number is meaningful.
+
+## Missing data for final acceptance
+
+Phase 2 is blocked on data not yet in the repo (**coming soon**). Needed:
+
+1. **Calibrated gate footage** — a fixed gate camera with a known calibration reference
+   (camera-to-stop-line geometry or a reference object in frame) so the size estimator can
+   be applied.
+2. **Size-class labels** (small / mid / large) for the vehicles in that footage.
+3. **A gate video clip** (not stills) for live-FPS and multi-frame gate-event aggregation.
+4. **A larger, non-watermarked HU plate set** — ideally real gate captures, varied
+   lighting / angle / night — for a statistically meaningful OCR number.
+5. *(Optional)* **plate bounding boxes**, if we later want to score plate localization
+   (`data/unidata/` is string-level only).
+
+Until these land, ship Phase 1 and record the provisional unidata numbers; the Phase 2
+final acceptance report is produced in a follow-up run once the data arrives.
 
 ## Risks & notes
 
