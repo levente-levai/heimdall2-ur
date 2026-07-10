@@ -20,7 +20,8 @@ from heimdall_vision.gate import (
 )
 from heimdall_vision.models import FakePlateReader, FakeVehicleDetector, FastAlprPlateReader, UltralyticsVehicleDetector
 from heimdall_vision.output import OutputManager
-from heimdall_vision.pipeline import FrameContext, PassThroughStage, Pipeline
+from heimdall_vision.pipeline import FrameContext, PassThroughStage, Pipeline, Stage
+from heimdall_vision.world import WorldModel, WorldProjectionStage
 
 
 def run_pass_through(config: RunConfig) -> RunMetrics:
@@ -57,7 +58,11 @@ def build_pipeline(config: RunConfig) -> Pipeline:
 
     if config.pipeline == "gate":
         return build_gate_pipeline(config)
-    return Pipeline(stages=[PassThroughStage()])
+    stages: list[Stage] = [PassThroughStage()]
+    world_stage = _build_world_projection_stage(config)
+    if world_stage is not None:
+        stages.append(world_stage)
+    return Pipeline(stages=stages)
 
 
 def build_gate_pipeline(config: RunConfig) -> Pipeline:
@@ -67,9 +72,12 @@ def build_gate_pipeline(config: RunConfig) -> Pipeline:
     vehicle_detector = _build_vehicle_detector(config)
     plate_reader = _build_plate_reader(config)
     size_estimator = GateSizeEstimator(calibration=gate.calibration, buckets=gate.size_buckets)
-    return Pipeline(
-        stages=[
-            VehicleDetectionStage(vehicle_detector),
+    stages: list[Stage] = [VehicleDetectionStage(vehicle_detector)]
+    world_stage = _build_world_projection_stage(config)
+    if world_stage is not None:
+        stages.append(world_stage)
+    stages.extend(
+        [
             GateSizeStage(size_estimator),
             PlateReaderStage(plate_reader),
             GateEventAggregator(
@@ -79,6 +87,16 @@ def build_gate_pipeline(config: RunConfig) -> Pipeline:
             ),
             GateAccessStage(policy=GateAccessPolicy(gate.access), privacy=gate.privacy),
         ]
+    )
+    return Pipeline(stages=stages)
+
+
+def _build_world_projection_stage(config: RunConfig) -> WorldProjectionStage | None:
+    if config.world.site_config_path is None:
+        return None
+    return WorldProjectionStage(
+        WorldModel.load(config.world.site_config_path),
+        source_to_camera=config.world.source_to_camera,
     )
 
 

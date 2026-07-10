@@ -69,6 +69,60 @@ def test_build_pipeline_uses_gate_stages() -> None:
     ]
 
 
+def test_build_pipeline_inserts_world_projection_when_configured(tmp_path: Path) -> None:
+    site_path = tmp_path / "site.yaml"
+    site_path.write_text(
+        """
+site: cli-world-test
+world_frame:
+  origin_note: origin
+levels:
+  - id: 0
+    surface: {type: plane, z: 0.0}
+cameras:
+  - id: down
+    role: interior
+    image_size: [100, 100]
+    model_type: pinhole
+    intrinsics: {fx: 100.0, fy: 100.0, cx: 50.0, cy: 50.0}
+    extrinsics:
+      rotation_rodrigues: [3.141592653589793, 0.0, 0.0]
+      translation_m: [0.0, 0.0, 10.0]
+    applicable_surfaces: ["level:0"]
+    coverage_polygon_m:
+      - [-2.0, -2.0]
+      - [2.0, -2.0]
+      - [2.0, 2.0]
+      - [-2.0, 2.0]
+""",
+        encoding="utf-8",
+    )
+    config = RunConfig.model_validate(
+        {
+            "pipeline": "gate",
+            "input": {"kind": "image", "location": "image.jpg", "source_id": "stream-1"},
+            "gate": {
+                "calibration": {"mode": "pixel_scale", "pixel_width_m": 0.01, "pixel_height_m": 0.02},
+            },
+            "world": {
+                "site_config_path": str(site_path),
+                "source_to_camera": {"stream-1": "down"},
+            },
+        }
+    )
+
+    pipeline = build_pipeline(config)
+
+    assert [stage.name for stage in pipeline.stages] == [
+        "vehicle_detector",
+        "world_projection",
+        "gate_size",
+        "plate_reader",
+        "gate_event_aggregator",
+        "gate_access",
+    ]
+
+
 def test_cli_runs_gate_pipeline_with_fakes(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("HEIMDALL_PLATE_HASH_SALT", "test-salt")
     image_path = tmp_path / "image.jpg"

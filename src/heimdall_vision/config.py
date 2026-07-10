@@ -144,6 +144,15 @@ class GateAggregationConfig(BaseModel):
     min_event_frames: int = Field(default=1, gt=0)
 
 
+class WorldRunConfig(BaseModel):
+    """Optional runtime site-config reference for world projection stages."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    site_config_path: Path | None = None
+    source_to_camera: dict[str, str] = Field(default_factory=dict)
+
+
 class GateConfig(BaseModel):
     """Spike 2 gate pipeline settings."""
 
@@ -178,6 +187,7 @@ class RunConfig(BaseModel):
     eval: EvalConfig = Field(default_factory=EvalConfig)
     dataset: DatasetConfig | None = None
     gate: GateConfig = Field(default_factory=GateConfig)
+    world: WorldRunConfig = Field(default_factory=WorldRunConfig)
     model_paths: dict[str, Path] = Field(default_factory=dict)
     thresholds: dict[str, float] = Field(default_factory=dict)
 

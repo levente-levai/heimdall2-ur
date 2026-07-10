@@ -47,6 +47,7 @@ from heimdall_vision.world.site_config import (
     WorldFrameConfig,
     load_site_config,
 )
+from heimdall_vision.world.stages import WorldProjectionStage
 
 __all__ = [
     "BeaconConfig",
@@ -76,6 +77,7 @@ __all__ = [
     "SurfaceHit",
     "WorldFrameConfig",
     "WorldModel",
+    "WorldProjectionStage",
     "calibrate_intrinsics_from_checkerboards",
     "build_ground_lut",
     "OrientedBox",
