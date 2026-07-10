@@ -12,7 +12,8 @@ from heimdall_vision.pipeline.context import BBoxXYXY
 from heimdall_vision.world.camera import CameraModel
 from heimdall_vision.world.geometry import Surface
 from heimdall_vision.world.lut import GroundLUT, intersect_image_ray_with_surfaces
-from heimdall_vision.world.site_config import CameraConfig, Point2, SiteConfig, load_site_config
+from heimdall_vision.world.site_config import CameraConfig, Point2, Point3, SiteConfig, load_site_config
+from heimdall_vision.world.surface_resolution import SurfaceResolver
 
 ArrayF64 = NDArray[np.float64]
 
@@ -47,6 +48,7 @@ class WorldModel:
         self.site = site
         self.base_path = base_path
         self.surfaces = _build_surfaces(site)
+        self.surface_resolver = SurfaceResolver.from_site(site, self.surfaces)
         self.cameras = {camera.id: CameraModel.from_config(camera) for camera in site.cameras if camera.extrinsics}
         self.camera_configs = {camera.id: camera for camera in site.cameras}
         self.luts = _load_luts(site, base_path=base_path)
@@ -80,17 +82,6 @@ class WorldModel:
             surface_hint=surface_hint,
         )
 
-        lut = self.luts.get(camera_id)
-        if lut is not None and surface_hint is None:
-            cached = lut.image_to_ground(uv)
-            if cached is not None:
-                return GroundProjection(
-                    camera_id=camera_id,
-                    world_xyz=cached,
-                    surface_id=surface_hit.surface_id if surface_hit is not None else None,
-                    method="lut",
-                )
-
         if surface_hit is None:
             return None
         return GroundProjection(
@@ -120,7 +111,12 @@ class WorldModel:
         surface = self._surface_for_world_point(camera_id, xy, surface_hint=surface_hint)
         if surface is None:
             return None
-        return camera.world_to_image(surface.world_xyz(xy))
+        return camera.world_to_image(surface.surface.world_xyz(xy))
+
+    def world_point_to_image(self, camera_id: str, world_xyz: Point3 | ArrayF64) -> ArrayF64:
+        """Project an unambiguous 3D world point directly, bypassing LUTs and surface selection."""
+
+        return self._camera(camera_id).world_to_image(np.asarray(world_xyz, dtype=np.float64))
 
     def project_detection_ground_point(
         self,
@@ -157,14 +153,18 @@ class WorldModel:
         xy: Point2,
         *,
         surface_hint: str | None = None,
-    ) -> Surface | None:
-        surfaces = self._camera_surfaces(camera_id)
+    ):
+        surface_ids = self._camera_surface_ids(camera_id)
         if surface_hint is not None:
-            return surfaces.get(surface_hint)
+            return self.surface_resolver.resolve_xy(xy, surface_ids=surface_ids, surface_hint=surface_hint)
         coverage = self.camera_coverage(camera_id)
         if coverage and not _point_in_camera_coverage(xy, coverage):
             return None
-        return next(iter(surfaces.values()), None)
+        return self.surface_resolver.resolve_xy(xy, surface_ids=surface_ids)
+
+    def _camera_surface_ids(self, camera_id: str) -> list[str]:
+        config = self.camera_configs[camera_id]
+        return list(config.applicable_surfaces or self.surfaces)
 
 
 def _build_surfaces(site: SiteConfig) -> dict[str, Surface]:

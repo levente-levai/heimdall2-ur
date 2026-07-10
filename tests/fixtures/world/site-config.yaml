@@ -30,6 +30,11 @@ ramps:
     centerline_polyline:
       - [10.0, 20.0, 0.0]
       - [10.0, 30.0, -3.0]
+    footprint_polygon:
+      - [8.5, 20.0]
+      - [11.5, 20.0]
+      - [11.5, 30.0]
+      - [8.5, 30.0]
 parking_bays:
   - id: L0-A01
     level: 0
@@ -64,9 +69,10 @@ cameras:
       rotation_rodrigues: [0.0, 0.0, 0.0]
       translation_m: [0.0, 0.0, 3.0]
     view_direction_world: [0.0, 1.0, -0.5]
-    applicable_surfaces: ["level:0"]
+    applicable_surfaces: ["level:0", "ramp:ramp-0-down"]
     ground_map:
       grid_spacing_m: 0.5
+      inverse_spacing_px: 8.0
       interp: bilinear
       storage: lut/gate-1.npz
     coverage_polygon_m:

@@ -23,12 +23,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     with TemporaryDirectory(prefix="heimdall-spike3-lut-") as work_dir:
-        result = run_mock_scene_acceptance(work_dir)
+        noiseless = run_mock_scene_acceptance(work_dir, pixel_noise_sigma=0.0)
+        noisy = run_mock_scene_acceptance(work_dir, pixel_noise_sigma=0.3)
+    result = type(noiseless)(metrics=[*noiseless.metrics, *noisy.metrics])
     args.report_path.parent.mkdir(parents=True, exist_ok=True)
     args.report_path.write_text(render_mock_scene_report(result), encoding="utf-8")
     print(f"wrote report: {args.report_path}")
     print(f"max_reprojection_error_px: {result.max_reprojection_error_px:.8f}")
-    print(f"max_roundtrip_error_m: {result.max_roundtrip_error_m:.8f}")
+    print(f"max_parametric_world_error_m: {result.max_parametric_world_error_m:.8f}")
+    print(f"max_lut_interpolation_error_m: {result.max_lut_interpolation_error_m:.8f}")
     return 0
 
 
