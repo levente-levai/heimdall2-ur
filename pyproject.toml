@@ -37,6 +37,7 @@ ocr-alt = [
 
 [project.scripts]
 heimdall-vision = "heimdall_vision.cli:main"
+heimdall-calibrate = "heimdall_vision.calibration_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

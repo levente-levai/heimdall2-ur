@@ -138,6 +138,9 @@ class WorldModel:
     def camera_coverage(self, camera_id: str) -> list[Point2]:
         return list(self.camera_configs[camera_id].coverage_polygon_m)
 
+    def surfaces_for_camera(self, camera_id: str) -> dict[str, Surface]:
+        return self._camera_surfaces(camera_id)
+
     def _camera(self, camera_id: str) -> CameraModel:
         if camera_id not in self.cameras:
             raise KeyError(f"Unknown calibrated camera id: {camera_id}")
