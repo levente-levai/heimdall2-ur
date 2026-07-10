@@ -1,5 +1,16 @@
 """World-frame geometry and calibration support."""
 
+from heimdall_vision.world.calibration import (
+    CorrespondencePoint,
+    CorrespondenceSet,
+    ExtrinsicsSolveResult,
+    IntrinsicsCalibrationResult,
+    calibrate_intrinsics_from_checkerboards,
+    load_correspondences,
+    reprojection_errors_px,
+    solve_extrinsics_from_correspondences,
+    solve_extrinsics_from_points,
+)
 from heimdall_vision.world.camera import CameraModel, CameraPose, intrinsics_matrix, quaternion_to_matrix
 from heimdall_vision.world.geometry import (
     OrientedBox,
@@ -43,10 +54,14 @@ __all__ = [
     "CameraPose",
     "CaptureConfig",
     "ControlPointConfig",
+    "CorrespondencePoint",
+    "CorrespondenceSet",
     "ExtrinsicsConfig",
+    "ExtrinsicsSolveResult",
     "FloorPlanConfig",
     "GroundMapConfig",
     "IntrinsicsConfig",
+    "IntrinsicsCalibrationResult",
     "LaneConfig",
     "LevelConfig",
     "OBBConfig",
@@ -55,12 +70,14 @@ __all__ = [
     "SiteConfig",
     "SurfaceConfig",
     "WorldFrameConfig",
+    "calibrate_intrinsics_from_checkerboards",
     "OrientedBox",
     "Ray",
     "Surface",
     "distance_2d",
     "intrinsics_matrix",
     "load_site_config",
+    "load_correspondences",
     "nearest_point_distance",
     "normalize",
     "point2",
@@ -69,4 +86,7 @@ __all__ = [
     "polygon_contains_point",
     "polyline_length",
     "quaternion_to_matrix",
+    "reprojection_errors_px",
+    "solve_extrinsics_from_correspondences",
+    "solve_extrinsics_from_points",
 ]
