@@ -26,6 +26,7 @@ from heimdall_vision.world.geometry import (
     polyline_length,
 )
 from heimdall_vision.world.lut import GroundLUT, SurfaceHit, build_ground_lut, intersect_image_ray_with_surfaces
+from heimdall_vision.world.model import GroundProjection, WorldModel
 from heimdall_vision.world.site_config import (
     BeaconConfig,
     CalibrationMetadataConfig,
@@ -62,6 +63,7 @@ __all__ = [
     "FloorPlanConfig",
     "GroundMapConfig",
     "GroundLUT",
+    "GroundProjection",
     "IntrinsicsConfig",
     "IntrinsicsCalibrationResult",
     "LaneConfig",
@@ -73,6 +75,7 @@ __all__ = [
     "SurfaceConfig",
     "SurfaceHit",
     "WorldFrameConfig",
+    "WorldModel",
     "calibrate_intrinsics_from_checkerboards",
     "build_ground_lut",
     "OrientedBox",
