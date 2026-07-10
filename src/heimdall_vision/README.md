@@ -81,7 +81,9 @@ Guidelines:
 ## World Model And Calibration
 
 Spike 3 adds a typed shared site-config, camera projection models, calibration
-helpers, `.npz` ground LUTs, and a runtime `WorldModel`.
+helpers, `.npz` ground LUTs, and a runtime `WorldModel`. Point pixel queries use
+the exact parametric ray/surface intersection; LUTs are retained as dense
+interpolated caches for fast overlays and bulk image/world maps.
 
 The calibration CLI is separate from the frame-processing harness:
 
@@ -109,6 +111,14 @@ world:
 
 `WorldProjectionStage` writes projected detections/tracks into `FrameContext.world`
 and attaches each projected detection under `detection.attributes["world"]`.
+
+For direct runtime use, `WorldModel.image_to_ground(camera_id, uv)` returns the
+ground contact point on the applicable level or ramp, `world_to_image(camera_id,
+xy)` projects ground XY with the forward LUT fast path when available, and
+`world_point_to_image(camera_id, world_xyz)` projects an explicit 3D world point
+without LUT or surface-resolution shortcuts. Ramp applicability is controlled by
+each ramp's `footprint_polygon`; outside that footprint, a ramp-only surface set
+does not produce a ground result.
 
 ## Media Source Boundary
 
