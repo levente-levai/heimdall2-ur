@@ -25,6 +25,7 @@ from heimdall_vision.world.geometry import (
     polygon_contains_point,
     polyline_length,
 )
+from heimdall_vision.world.lut import GroundLUT, SurfaceHit, build_ground_lut, intersect_image_ray_with_surfaces
 from heimdall_vision.world.site_config import (
     BeaconConfig,
     CalibrationMetadataConfig,
@@ -60,6 +61,7 @@ __all__ = [
     "ExtrinsicsSolveResult",
     "FloorPlanConfig",
     "GroundMapConfig",
+    "GroundLUT",
     "IntrinsicsConfig",
     "IntrinsicsCalibrationResult",
     "LaneConfig",
@@ -69,13 +71,16 @@ __all__ = [
     "RampConfig",
     "SiteConfig",
     "SurfaceConfig",
+    "SurfaceHit",
     "WorldFrameConfig",
     "calibrate_intrinsics_from_checkerboards",
+    "build_ground_lut",
     "OrientedBox",
     "Ray",
     "Surface",
     "distance_2d",
     "intrinsics_matrix",
+    "intersect_image_ray_with_surfaces",
     "load_site_config",
     "load_correspondences",
     "nearest_point_distance",
