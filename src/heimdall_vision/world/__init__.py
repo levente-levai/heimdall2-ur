@@ -1,5 +1,18 @@
 """World-frame geometry and calibration support."""
 
+from heimdall_vision.world.geometry import (
+    OrientedBox,
+    Ray,
+    Surface,
+    distance_2d,
+    nearest_point_distance,
+    normalize,
+    point2,
+    point3,
+    polygon_area,
+    polygon_contains_point,
+    polyline_length,
+)
 from heimdall_vision.world.site_config import (
     BeaconConfig,
     CalibrationMetadataConfig,
@@ -39,5 +52,16 @@ __all__ = [
     "SiteConfig",
     "SurfaceConfig",
     "WorldFrameConfig",
+    "OrientedBox",
+    "Ray",
+    "Surface",
+    "distance_2d",
     "load_site_config",
+    "nearest_point_distance",
+    "normalize",
+    "point2",
+    "point3",
+    "polygon_area",
+    "polygon_contains_point",
+    "polyline_length",
 ]
