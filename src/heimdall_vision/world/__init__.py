@@ -1,5 +1,6 @@
 """World-frame geometry and calibration support."""
 
+from heimdall_vision.world.camera import CameraModel, CameraPose, intrinsics_matrix, quaternion_to_matrix
 from heimdall_vision.world.geometry import (
     OrientedBox,
     Ray,
@@ -38,6 +39,8 @@ __all__ = [
     "BeaconConfig",
     "CalibrationMetadataConfig",
     "CameraConfig",
+    "CameraModel",
+    "CameraPose",
     "CaptureConfig",
     "ControlPointConfig",
     "ExtrinsicsConfig",
@@ -56,6 +59,7 @@ __all__ = [
     "Ray",
     "Surface",
     "distance_2d",
+    "intrinsics_matrix",
     "load_site_config",
     "nearest_point_distance",
     "normalize",
@@ -64,4 +68,5 @@ __all__ = [
     "polygon_area",
     "polygon_contains_point",
     "polyline_length",
+    "quaternion_to_matrix",
 ]

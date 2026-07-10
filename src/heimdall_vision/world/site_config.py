@@ -143,7 +143,7 @@ class IntrinsicsConfig(BaseModel):
 
 
 class ExtrinsicsConfig(BaseModel):
-    """Camera pose as world-to-camera rotation plus translation vector."""
+    """Camera pose as world-to-camera rotation plus world-frame camera centre."""
 
     model_config = ConfigDict(extra="forbid")
 
