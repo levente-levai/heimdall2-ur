@@ -12,6 +12,7 @@ from heimdall_vision.world import (
     IntrinsicsConfig,
     Surface,
     SurfaceConfig,
+    SurfaceResolver,
     build_ground_lut,
     intersect_image_ray_with_surfaces,
 )
@@ -109,3 +110,34 @@ def test_lut_interpolation_stays_bounded_against_parametric_projection() -> None
 
     assert max(inverse_errors_m) < 1e-9
     assert max(forward_errors_px) < 1e-9
+
+
+def test_ground_lut_resolves_forward_surface_per_grid_cell() -> None:
+    camera = _downward_camera()
+    level = Surface.from_config("level:0", SurfaceConfig(type="plane", z=0.0))
+    ramp = Surface.from_config(
+        "ramp:r1",
+        SurfaceConfig(type="tilted_plane", normal=(0.0, -0.5, 1.0), point=(0.0, 0.0, 0.0)),
+    )
+    surfaces = {"level:0": level, "ramp:r1": ramp}
+    resolver = SurfaceResolver(
+        surfaces=surfaces,
+        surface_kinds={"level:0": "level", "ramp:r1": "ramp"},
+        ramp_footprints={"ramp:r1": [(-1.0, 0.0), (1.0, 0.0), (1.0, 2.0), (-1.0, 2.0)]},
+    )
+    lut = build_ground_lut(
+        camera=camera,
+        surfaces=surfaces,
+        coverage_polygon_m=[(-2.0, -2.0), (2.0, -2.0), (2.0, 2.0), (-2.0, 2.0)],
+        grid_spacing_m=0.5,
+        inverse_spacing_px=10.0,
+        surface_resolver=resolver,
+    )
+
+    ramp_uv = lut.world_to_image((0.0, 1.0))
+    level_uv = lut.world_to_image((0.0, -1.0))
+
+    assert ramp_uv is not None
+    assert ramp_uv.tolist() == pytest.approx(camera.world_to_image(ramp.world_xyz((0.0, 1.0))).tolist())
+    assert level_uv is not None
+    assert level_uv.tolist() == pytest.approx(camera.world_to_image(level.world_xyz((0.0, -1.0))).tolist())

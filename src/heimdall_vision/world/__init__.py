@@ -48,6 +48,7 @@ from heimdall_vision.world.site_config import (
     load_site_config,
 )
 from heimdall_vision.world.stages import WorldProjectionStage
+from heimdall_vision.world.surface_resolution import ResolvedSurface, SurfaceResolver
 
 __all__ = [
     "BeaconConfig",
@@ -72,9 +73,11 @@ __all__ = [
     "OBBConfig",
     "ParkingBayConfig",
     "RampConfig",
+    "ResolvedSurface",
     "SiteConfig",
     "SurfaceConfig",
     "SurfaceHit",
+    "SurfaceResolver",
     "WorldFrameConfig",
     "WorldModel",
     "WorldProjectionStage",

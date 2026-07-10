@@ -99,12 +99,18 @@ def _cmd_build_lut(args: argparse.Namespace) -> int:
     model = WorldModel.from_config(site, base_path=args.site_config.parent)
     camera = model.cameras[args.camera_id]
     camera_config = site.camera_by_id(args.camera_id)
+    grid_spacing_m = args.grid_spacing_m
+    inverse_spacing_px = args.inverse_spacing_px
+    if camera_config.ground_map is not None:
+        grid_spacing_m = grid_spacing_m or camera_config.ground_map.grid_spacing_m
+        inverse_spacing_px = inverse_spacing_px or camera_config.ground_map.inverse_spacing_px
     lut = build_ground_lut(
         camera=camera,
         surfaces=model.surfaces_for_camera(args.camera_id),
         coverage_polygon_m=camera_config.coverage_polygon_m,
-        grid_spacing_m=args.grid_spacing_m,
-        inverse_spacing_px=args.inverse_spacing_px,
+        grid_spacing_m=grid_spacing_m or 0.5,
+        inverse_spacing_px=inverse_spacing_px or 8.0,
+        surface_resolver=model.surface_resolver,
     )
     lut.save(args.output)
     print(f"wrote lut: {args.output}")
@@ -201,8 +207,8 @@ def build_parser() -> argparse.ArgumentParser:
     build_lut = subparsers.add_parser("build-lut", help="Build an npz ground lookup sidecar.")
     build_lut.add_argument("--site-config", type=Path, required=True)
     build_lut.add_argument("--camera-id", required=True)
-    build_lut.add_argument("--grid-spacing-m", type=float, default=0.5)
-    build_lut.add_argument("--inverse-spacing-px", type=float, default=8.0)
+    build_lut.add_argument("--grid-spacing-m", type=float, default=None)
+    build_lut.add_argument("--inverse-spacing-px", type=float, default=None)
     build_lut.add_argument("--output", type=Path, required=True)
     build_lut.set_defaults(func=_cmd_build_lut)
 

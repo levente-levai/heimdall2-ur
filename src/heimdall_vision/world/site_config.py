@@ -81,6 +81,7 @@ class RampConfig(BaseModel):
     connects: tuple[LevelId, LevelId]
     surface: SurfaceConfig
     centerline_polyline: list[Point3] = Field(min_length=2)
+    footprint_polygon: list[Point2] = Field(min_length=3)
 
     @field_validator("surface")
     @classmethod
@@ -164,6 +165,7 @@ class GroundMapConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     grid_spacing_m: float = Field(default=0.5, gt=0.0)
+    inverse_spacing_px: float = Field(default=8.0, gt=0.0)
     interp: Literal["bilinear"] = "bilinear"
     storage: Path | None = None
     forward: str | None = None
@@ -247,6 +249,14 @@ class SiteConfig(BaseModel):
     beacons: list[BeaconConfig] = Field(default_factory=list)
     captures: list[CaptureConfig] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def ramp_footprints_do_not_overlap(self) -> SiteConfig:
+        for index, ramp in enumerate(self.ramps):
+            for other in self.ramps[index + 1 :]:
+                if _polygons_overlap(ramp.footprint_polygon, other.footprint_polygon):
+                    raise ValueError(f"ramp footprints overlap: {ramp.id} and {other.id}")
+        return self
+
     def camera_by_id(self, camera_id: str) -> CameraConfig:
         for camera in self.cameras:
             if camera.id == camera_id:
@@ -261,3 +271,70 @@ def load_site_config(path: str | Path) -> SiteConfig:
     with config_path.open("r", encoding="utf-8") as handle:
         raw: dict[str, Any] = yaml.safe_load(handle) or {}
     return SiteConfig.model_validate(raw)
+
+
+def _polygons_overlap(first: list[Point2], second: list[Point2]) -> bool:
+    return (
+        any(_point_in_polygon(point, second) for point in first)
+        or any(_point_in_polygon(point, first) for point in second)
+        or any(
+            _segments_intersect(a1, a2, b1, b2)
+            for a1, a2 in _polygon_edges(first)
+            for b1, b2 in _polygon_edges(second)
+        )
+    )
+
+
+def _polygon_edges(polygon: list[Point2]) -> list[tuple[Point2, Point2]]:
+    return list(zip(polygon, [*polygon[1:], polygon[0]], strict=True))
+
+
+def _point_in_polygon(point: Point2, polygon: list[Point2]) -> bool:
+    if len(polygon) < 3:
+        return False
+    x, y = point
+    inside = False
+    previous = polygon[-1]
+    for current in polygon:
+        xi, yi = current
+        xj, yj = previous
+        if _point_on_segment(point, current, previous):
+            return True
+        crosses_y = (yi > y) != (yj > y)
+        if crosses_y:
+            x_intersection = (xj - xi) * (y - yi) / (yj - yi) + xi
+            if x <= x_intersection:
+                inside = not inside
+        previous = current
+    return inside
+
+
+def _segments_intersect(a1: Point2, a2: Point2, b1: Point2, b2: Point2) -> bool:
+    d1 = _orientation(a1, a2, b1)
+    d2 = _orientation(a1, a2, b2)
+    d3 = _orientation(b1, b2, a1)
+    d4 = _orientation(b1, b2, a2)
+    if d1 == 0.0 and _point_on_segment(b1, a1, a2):
+        return True
+    if d2 == 0.0 and _point_on_segment(b2, a1, a2):
+        return True
+    if d3 == 0.0 and _point_on_segment(a1, b1, b2):
+        return True
+    if d4 == 0.0 and _point_on_segment(a2, b1, b2):
+        return True
+    return (d1 > 0.0) != (d2 > 0.0) and (d3 > 0.0) != (d4 > 0.0)
+
+
+def _orientation(a: Point2, b: Point2, c: Point2) -> float:
+    value = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    return 0.0 if abs(value) < 1e-12 else value
+
+
+def _point_on_segment(point: Point2, start: Point2, end: Point2) -> bool:
+    cross = (point[1] - start[1]) * (end[0] - start[0]) - (point[0] - start[0]) * (end[1] - start[1])
+    if abs(cross) > 1e-12:
+        return False
+    return (
+        min(start[0], end[0]) - 1e-12 <= point[0] <= max(start[0], end[0]) + 1e-12
+        and min(start[1], end[1]) - 1e-12 <= point[1] <= max(start[1], end[1]) + 1e-12
+    )

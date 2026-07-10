@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from heimdall_vision.world.camera import CameraModel
 from heimdall_vision.world.geometry import Ray, Surface, polygon_contains_point
 from heimdall_vision.world.site_config import Point2
+from heimdall_vision.world.surface_resolution import SurfaceResolver
 
 ArrayF64 = NDArray[np.float64]
 ArrayBool = NDArray[np.bool_]
@@ -95,6 +96,7 @@ def build_ground_lut(
     coverage_polygon_m: Sequence[Point2],
     grid_spacing_m: float = 0.5,
     inverse_spacing_px: float = 8.0,
+    surface_resolver: SurfaceResolver | None = None,
 ) -> GroundLUT:
     """Build forward and parametric inverse ground lookup caches."""
 
@@ -111,13 +113,18 @@ def build_ground_lut(
     forward_origin, xs, ys = _world_grid(coverage, grid_spacing_m)
     forward_uv = np.zeros((len(ys), len(xs), 2), dtype=np.float64)
     forward_valid = np.zeros((len(ys), len(xs)), dtype=np.bool_)
-    default_surface = next(iter(surfaces.values()))
+    surface_map = dict(surfaces)
+    resolver = surface_resolver or SurfaceResolver.from_surfaces(surface_map)
+    surface_ids = list(surface_map)
     for row, y in enumerate(ys):
         for col, x in enumerate(xs):
             xy = (float(x), float(y))
             if not polygon_contains_point(coverage, xy):
                 continue
-            world_xyz = default_surface.world_xyz(xy)
+            resolved = resolver.resolve_xy(xy, surface_ids=surface_ids)
+            if resolved is None:
+                continue
+            world_xyz = resolved.surface.world_xyz(xy)
             forward_uv[row, col] = camera.world_to_image(world_xyz)
             forward_valid[row, col] = True
 
