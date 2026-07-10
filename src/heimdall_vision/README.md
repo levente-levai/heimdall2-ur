@@ -19,6 +19,12 @@ Run with one of the sample configs:
 .venv/bin/heimdall-vision --config config/image.yaml
 ```
 
+Run the Spike 3 no-hardware world-model acceptance:
+
+```bash
+.venv/bin/python scripts/spike3_world_model_eval.py
+```
+
 Run the focused checks:
 
 ```bash
@@ -71,6 +77,38 @@ Guidelines:
 - Put world-frame geometry in `world/`; stages should exchange world coordinates
   through `FrameContext.world`.
 - Keep thresholds, model paths, and device choices in YAML config.
+
+## World Model And Calibration
+
+Spike 3 adds a typed shared site-config, camera projection models, calibration
+helpers, `.npz` ground LUTs, and a runtime `WorldModel`.
+
+The calibration CLI is separate from the frame-processing harness:
+
+```bash
+.venv/bin/heimdall-calibrate solve-extrinsics \
+  --correspondences data/local/site/correspondences.yaml \
+  --intrinsics-yaml data/local/site/intrinsics.yaml \
+  --output data/local/site/extrinsics.yaml
+
+.venv/bin/heimdall-calibrate build-lut \
+  --site-config config/sites/site.yaml \
+  --camera-id gate-1 \
+  --output data/local/site/lut/gate-1.npz
+```
+
+Enable runtime projection from a normal run config by referencing the site-config
+path and mapping media `source_id` values to site camera ids:
+
+```yaml
+world:
+  site_config_path: config/sites/site.yaml
+  source_to_camera:
+    rtsp-gate-1: gate-1
+```
+
+`WorldProjectionStage` writes projected detections/tracks into `FrameContext.world`
+and attaches each projected detection under `detection.attributes["world"]`.
 
 ## Media Source Boundary
 

@@ -1,6 +1,6 @@
 # Spike 3 — World Model: Floor Plan & Camera Calibration
 
-**Status:** Not started · **Phase:** design-first (implementation follows design sign-off)
+**Status:** Implemented for controlled/mock scene · **Phase:** implementation review
 **Difficulty:** Moderate · **Depends on:** Spike 1
 **Feeds:** Spike-2 Phase 2 (calibrated gate footage), Spikes 4/6, the app (navigation), and
 the data-collection tool (issue #5 — **shared** site-config schema).
@@ -8,8 +8,9 @@ the data-collection tool (issue #5 — **shared** site-config schema).
 > Spike 3 is the **world model**: the metric site model + camera→floor-plan calibration that
 > converts image pixels into floor-plan coordinates, producing **real-time world-frame
 > position data**. It is the substrate every interior feature (occupancy, tracking) and every
-> future sensor (BLE) resolves into. The first deliverable is the **agreed data model +
-> calibration protocol + tool design**; implementation comes after sign-off.
+> future sensor (BLE) resolves into. The design is signed off and the first implementation
+> now exists: typed site-config, calibration helpers/CLI, dense `.npz` LUTs, runtime
+> `WorldModel`, pipeline projection stage, and a no-hardware mock-scene acceptance report.
 
 ---
 
@@ -133,6 +134,10 @@ for it — design both with that convergence in mind.
 - **Dome cameras: tracking/coverage only — not LPR.** They exist in lots (and we have one), but
   plate reading is not a dome target; the gate/LPR path uses normal cameras. The dome lens model
   (fisheye vs omnidir) is decided once we characterise the actual lens.
+- **Implementation convention.** `rotation_rodrigues` / `rotation_quat` are world→camera
+  rotations. `translation_m` is the camera centre in world metres (the OpenCV `tvec` is derived
+  internally as `-R @ camera_position_world`). This keeps the site-config human-readable while
+  preserving exact OpenCV projection/PnP semantics.
 
 ---
 
@@ -154,27 +159,74 @@ for it — design both with that convergence in mind.
 
 ---
 
-## 6. Calibration program (design)
+## 6. Calibration program
 
-An OpenCV-based Python tool, on the Spike-1 substrate:
+An OpenCV-based Python tool now ships as `heimdall-calibrate`:
 
-- **Intrinsics** — board detection + `calibrateCamera` / `fisheye` / `omnidir`.
-- **Extrinsics** — `solvePnP` + an **interactive correspondence picker** (image point ↔ known
-  world/floor-plan point). *(Seed of the future floor-plan authoring UI, §3.)*
-- **LUT generator + validator** — build forward/inverse maps; overlay reprojected grid + error
-  heatmap at control points.
-- **Writer** — emit into the **site-config** (the single schema, §8).
-- **Runtime `WorldModel` API** (design here) — `image_to_ground(cam, uv) → world_xy`,
-  `world_to_image(cam, xy) → uv`, surface selection, multi-camera fusion into the shared frame.
+- `intrinsics` — calibrates pinhole/rational/fisheye intrinsics from checkerboard point arrays.
+- `solve-extrinsics` — solves `solvePnP` from image↔world correspondences and reports
+  reprojection error.
+- `build-lut` — writes the dense `.npz` ground-map sidecar for a site-config camera.
+- `validate` — reports reprojection and world→image→world round-trip error.
+- `pick-correspondences` — OpenCV-assisted manual image-point picker that writes a
+  correspondence template. This is deliberately small, but it is the seed for future floor-plan
+  authoring.
+
+Example no-hardware flow:
+
+```bash
+heimdall-calibrate solve-extrinsics \
+  --correspondences data/local/site/correspondences.yaml \
+  --intrinsics-yaml data/local/site/intrinsics.yaml \
+  --output data/local/site/extrinsics.yaml
+
+heimdall-calibrate build-lut \
+  --site-config config/sites/<site>.yaml \
+  --camera-id gate-1 \
+  --output data/local/site/lut/gate-1.npz
+
+heimdall-calibrate validate \
+  --site-config config/sites/<site>.yaml \
+  --camera-id gate-1 \
+  --correspondences data/local/site/heldout-correspondences.yaml
+```
 
 ---
 
-## 7. Runtime world model (design)
+## 7. Runtime world model
 
 `WorldModel` loads a site-config and, per camera, does pixel→ground and ground→image (LUT-first,
 parametric fallback) and fuses cameras into the shared world frame. Its **output is real-time (or
 near-real-time) world-frame position data** for detected vehicles — the common substrate all
 consumers (occupancy, tracking, and later BLE) read from. Navigation/routing is **not** part of it.
+
+Implemented API surface:
+
+- `WorldModel.load(site_config_path)` — load the shared site-config and any relative `.npz`
+  LUT sidecars.
+- `image_to_ground(camera_id, uv, surface_hint=None)` — returns a `GroundProjection`
+  (`world_xyz`, `world_xy`, `surface_id`, `method`). Inverse LUT samples are used when present;
+  the exact parametric ray/surface intersection is the fallback and surface-selector.
+- `world_to_image(camera_id, xy, surface_hint=None)` — returns image UV for overlays and
+  validation.
+- `project_detection_ground_point(camera_id, bbox_xyxy)` — uses bbox bottom-centre as the
+  ground-contact point for Spike 4/6 consumers.
+- `WorldProjectionStage` — optional pipeline stage enabled from run config by reference:
+
+```yaml
+world:
+  site_config_path: config/sites/<site>.yaml
+  source_to_camera:
+    rtsp-gate-1: gate-1
+```
+
+The run config references a site-config path and source→camera mapping only; it does **not**
+embed the site schema.
+
+**Surface selection.** `surface_hint` pins a camera ray to one surface. Without a hint,
+`WorldModel` intersects all surfaces applicable to the camera, filters by the camera coverage
+polygon when present, and picks the nearest valid intersection. This handles cameras spanning a
+flat level and ramp without numerically inverting the forward LUT.
 
 ---
 
@@ -203,11 +255,39 @@ design (the schema reserves the slots so no rework is needed).
 
 ## 9. Scope split
 
-- **Design phase (now):** §§2–8 agreed as the data model + protocol + tool design + BLE extension
+- **Design phase:** §§2–8 agreed as the data model + protocol + tool design + BLE extension
   points. **Deliverable: this spec, signed off.** *(Done — decisions in §10.)*
-- **Implementation phase (after sign-off):** the calibration program + `WorldModel` + validation,
-  first on a **controlled/mock scene** (a measured floor + checkerboard) if no site is ready,
-  producing a first calibrated site-config. Converges with the data-collection tool (issue #5).
+- **Implementation phase:** calibration program + `WorldModel` + validation on a
+  **controlled/mock scene**. *(Done for no-hardware mock acceptance; real site calibration waits
+  on #7 hardware characterization and #8 site/legal readiness.)*
+
+Implemented files:
+
+- `src/heimdall_vision/world/site_config.py` — shared site-config schema.
+- `src/heimdall_vision/world/geometry.py` — OBBs, polylines, planes, tilted planes, ray
+  intersections.
+- `src/heimdall_vision/world/camera.py` — pinhole/rational/fisheye projection and image rays;
+  `omnidir` is explicitly deferred because it needs OpenCV contrib.
+- `src/heimdall_vision/world/calibration.py` — intrinsics calibration, correspondence YAML,
+  PnP extrinsics, reprojection validation.
+- `src/heimdall_vision/world/lut.py` — forward LUT and parametric inverse-LUT cache, stored as
+  `.npz`.
+- `src/heimdall_vision/world/model.py` and `src/heimdall_vision/world/stages.py` — runtime
+  `WorldModel` and pipeline stage.
+- `src/heimdall_vision/calibration_cli.py` — `heimdall-calibrate`.
+- `scripts/spike3_world_model_eval.py` and
+  `reports/spike-3-world-model-report.md` — no-hardware acceptance.
+
+Mock acceptance metrics:
+
+| Camera | Model | Max reproj px | Max round-trip m |
+|---|---:|---:|---:|
+| mock-pinhole | pinhole | 0.00000000 | 0.00002702 |
+| mock-fisheye | fisheye | 0.00000000 | 0.00035156 |
+
+These are intentionally tighter than the real-site target (~0.3 m). The mock scene validates
+the review steer: inverse LUTs are caches of the exact parametric image→ground path, not
+numerical inversions of the forward LUT.
 
 ---
 

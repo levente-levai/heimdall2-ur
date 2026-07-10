@@ -5,11 +5,13 @@ model-assisted pre-labeling. Open **hardware/site debts are tracked in #7 / #8**
 **non-blocking** for this spec.
 **Role:** data-infrastructure enabler for Spike-2 **Phase 2** and Spikes **3 / 4 / 6**.
 **Depends on:** Spike 3 (world model — camera→floor-plan calibration) for real calibrated
-collection; the site-config schema is **shared** with Spike 3 (single schema).
+collection; the site-config schema is **shared** with Spike 3 (single schema). The Spike-3
+software path now exists for controlled/mock scenes; real fieldwork still waits on #7/#8.
 
 > How Heimdall collects real Hungarian gate/parking data with the metadata and calibration
-> the vision spikes need, and how that data gets annotated. Real **fieldwork** is gated on the
-> Spike-3 calibration software plus the hardware/site debts (§11); the **essence** of this spec
+> the vision spikes need, and how that data gets annotated. Real **fieldwork** is gated on
+> hardware/site debts plus applying the Spike-3 calibration software to the actual cameras (§11);
+> the **essence** of this spec
 > — how to collect and annotate, with what equipment and where — is settled.
 
 ---
@@ -34,7 +36,7 @@ placement, the annotation pipeline, and the export → `annotations.json` bridge
 | Tier | Source | Purpose | Status |
 |---|---|---|---|
 | **Throwaway validation** | phone shots/clip in a local lot | smoke the annotation pipeline; sanity-check OCR on real HU plates | optional, immediate |
-| **Real calibrated collection** | fixed production-like cameras + calibration + metadata | the data that actually unblocks Phase 2 | the goal; gated on Spike 3 + #7/#8 |
+| **Real calibrated collection** | fixed production-like cameras + calibration + metadata | the data that actually unblocks Phase 2 | the goal; software path ready; gated on #7/#8 + real calibration |
 
 The phone tier is **not** a corpus — it de-risks the pipeline and answers "does OCR read real
 HU plates at all," nothing more.
@@ -161,11 +163,13 @@ plate-free, processable descriptor.
 ## 7. Camera → floor-plan calibration (Spike 3 dependency)
 
 Real collection must be **calibrated** to be useful (size, occupancy, tracking all need world
-coordinates). That calibration is **Spike 3's** deliverable: full camera model
-(intrinsics/distortion + 3D extrinsics) → a dense ground↔image LUT, plus a tool to establish the
-correspondences and write them into the site-config. Therefore **real fieldwork waits until
-Spike-3 software lands** (now the active implementation track), so each session produces
-calibrated data instead of un-calibratable footage we would re-shoot.
+coordinates). Spike 3 now provides the software path: full camera model
+(intrinsics/distortion + 3D extrinsics) → dense ground↔image `.npz` LUT, correspondence tooling,
+`heimdall-calibrate`, and runtime `WorldModel` / `WorldProjectionStage`.
+
+Real fieldwork now waits on #7 hardware characterization, #8 site/legal readiness, and applying
+the Spike-3 calibration workflow to the actual installed cameras. Each real session should
+produce calibrated data instead of un-calibratable footage we would re-shoot.
 
 ---
 
@@ -202,11 +206,12 @@ setup proves painful.)*
 
 1. **Now (parallel, no blockers):** stand up **CVAT on the GB10** + local pre-label + converter +
    guidelines; smoke on `data/unidata/` (and optionally one throwaway phone clip).
-2. **Spike 3 — active implementation** (#6, brought forward): calibration tool + `WorldModel`;
-   can land on a controlled/mock scene while the hardware/site debts are collected.
+2. **Spike 3 — implementation review** (#6, brought forward): calibration tool + `WorldModel`
+   have landed for a controlled/mock scene while the hardware/site debts are collected.
 3. **Collection software** against the Spike-3 site-config (overlaps Spike 3).
-4. **Real fieldwork** — once Spike-3 calibration + collection tooling + #7 (hardware) + #8 (site)
-   are ready: one session yields calibrated, metadata-rich, size-labelable, multi-frame data.
+4. **Real fieldwork** — once collection tooling + #7 (hardware) + #8 (site) are ready and the
+   Spike-3 workflow has calibrated the installed cameras: one session yields calibrated,
+   metadata-rich, size-labelable, multi-frame data.
 5. **OCR volume / post-2022:** synthetic HU plate generation for fine-tuning; real data for
    validation only.
 
