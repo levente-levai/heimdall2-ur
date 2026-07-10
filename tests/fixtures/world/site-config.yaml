@@ -1,0 +1,88 @@
+site: mock-garage
+world_frame:
+  units: m
+  origin_note: southwest corner of level 0
+  z_up: true
+control_points:
+  - id: cp-origin
+    world_xyz: [0.0, 0.0, 0.0]
+    floorplan_px: [100.0, 900.0]
+    level: 0
+levels:
+  - id: 0
+    surface:
+      type: plane
+      z: 0.0
+    floor_plan:
+      image: floorplans/mock-L0.png
+      scale_m_per_px: 0.02
+  - id: -1
+    surface:
+      type: plane
+      z: -3.0
+ramps:
+  - id: ramp-0-down
+    connects: [0, -1]
+    surface:
+      type: tilted_plane
+      normal: [0.0, -0.3, 1.0]
+      point: [10.0, 20.0, 0.0]
+    centerline_polyline:
+      - [10.0, 20.0, 0.0]
+      - [10.0, 30.0, -3.0]
+parking_bays:
+  - id: L0-A01
+    level: 0
+    obb:
+      center: [4.0, 6.0]
+      size: [2.5, 5.0]
+      yaw_deg: 90.0
+    attrs:
+      size_capacity: mid
+      accessible: false
+    occupancy_sources: [camera]
+lanes:
+  - id: lane-main
+    level: 0
+    polyline:
+      - [0.0, 2.0]
+      - [12.0, 2.0]
+    direction: two_way
+    width_m: 3.2
+cameras:
+  - id: gate-1
+    role: gate
+    image_size: [1280, 720]
+    model_type: pinhole
+    intrinsics:
+      fx: 900.0
+      fy: 900.0
+      cx: 640.0
+      cy: 360.0
+    distortion: [0.0, 0.0, 0.0, 0.0]
+    extrinsics:
+      rotation_rodrigues: [0.0, 0.0, 0.0]
+      translation_m: [0.0, 0.0, 3.0]
+    view_direction_world: [0.0, 1.0, -0.5]
+    applicable_surfaces: ["level:0"]
+    ground_map:
+      grid_spacing_m: 0.5
+      interp: bilinear
+      storage: lut/gate-1.npz
+    coverage_polygon_m:
+      - [0.0, 0.0]
+      - [12.0, 0.0]
+      - [12.0, 10.0]
+      - [0.0, 10.0]
+    calibration:
+      method: checkerboard+pnp
+      reprojection_error_px: 0.2
+beacons:
+  - id: beacon-A01
+    world_xyz: [4.0, 6.0, 0.2]
+    type: geomag
+captures:
+  - camera_id: gate-1
+    media: raw/gate-1/mock.mp4
+    started_at: "2026-07-10T00:00:00Z"
+    calibration_ref: mock ground marks

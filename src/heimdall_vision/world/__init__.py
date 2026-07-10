@@ -1,2 +1,43 @@
-"""World-frame geometry package reserved for later camera-vision spikes."""
+"""World-frame geometry and calibration support."""
 
+from heimdall_vision.world.site_config import (
+    BeaconConfig,
+    CalibrationMetadataConfig,
+    CameraConfig,
+    CaptureConfig,
+    ControlPointConfig,
+    ExtrinsicsConfig,
+    FloorPlanConfig,
+    GroundMapConfig,
+    IntrinsicsConfig,
+    LaneConfig,
+    LevelConfig,
+    OBBConfig,
+    ParkingBayConfig,
+    RampConfig,
+    SiteConfig,
+    SurfaceConfig,
+    WorldFrameConfig,
+    load_site_config,
+)
+
+__all__ = [
+    "BeaconConfig",
+    "CalibrationMetadataConfig",
+    "CameraConfig",
+    "CaptureConfig",
+    "ControlPointConfig",
+    "ExtrinsicsConfig",
+    "FloorPlanConfig",
+    "GroundMapConfig",
+    "IntrinsicsConfig",
+    "LaneConfig",
+    "LevelConfig",
+    "OBBConfig",
+    "ParkingBayConfig",
+    "RampConfig",
+    "SiteConfig",
+    "SurfaceConfig",
+    "WorldFrameConfig",
+    "load_site_config",
+]
