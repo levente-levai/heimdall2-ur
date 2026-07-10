@@ -80,17 +80,6 @@ class WorldModel:
             surface_hint=surface_hint,
         )
 
-        lut = self.luts.get(camera_id)
-        if lut is not None and surface_hint is None:
-            cached = lut.image_to_ground(uv)
-            if cached is not None:
-                return GroundProjection(
-                    camera_id=camera_id,
-                    world_xyz=cached,
-                    surface_id=surface_hit.surface_id if surface_hit is not None else None,
-                    method="lut",
-                )
-
         if surface_hit is None:
             return None
         return GroundProjection(

@@ -72,8 +72,11 @@ def test_world_model_loads_lut_relative_to_site_config(tmp_path: Path) -> None:
 
     projection = model.image_to_ground("down", (60.0, 40.0))
     assert projection is not None
-    assert projection.method == "lut"
+    assert projection.method == "parametric"
     assert projection.world_xyz.tolist() == pytest.approx([1.0, 1.0, 0.0])
+    direct_lut_sample = model.luts["down"].image_to_ground((60.0, 40.0))
+    assert direct_lut_sample is not None
+    assert direct_lut_sample.tolist() == pytest.approx([1.0, 1.0, 0.0])
     assert model.project_detection_ground_point("down", (50.0, 20.0, 70.0, 40.0)).world_xy == pytest.approx(
         (1.0, 1.0)
     )
