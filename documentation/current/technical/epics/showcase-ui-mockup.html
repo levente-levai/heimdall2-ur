@@ -17,7 +17,7 @@
   *{box-sizing:border-box}
   body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;
        background:var(--bg);color:var(--text);line-height:1.4}
-  .wrap{max-width:1200px;margin:0 auto;padding:1.25rem}
+  .wrap{margin:0;padding:1.25rem}
   .topbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
   h1{font-size:1.25rem;margin:0;font-weight:600}
   .makett{font-size:.75rem;background:#3a2f10;color:#f5c451;border:1px solid #5a4a17;
@@ -51,6 +51,8 @@
   .toprow select{flex:1}
   .barbtn{margin-top:.9rem}
   .muted{color:var(--muted)}
+  #exp-desc{min-height:5.5rem}
+  .pose .u{color:var(--muted);font-size:.82rem;margin-left:-.25rem}
 </style></head>
 <body><div class="wrap">
 
@@ -92,11 +94,11 @@
         </label>
       </div>
       <div class="pose">
-        x<input type="number" class="px" step="0.1" value="0.0">
-        y<input type="number" class="py" step="0.1" value="0.0">
-        <span>Magasság (z)</span><input type="number" class="pz" step="0.1" value="2.7">
-        <span>Irány α</span><input type="number" class="alpha" step="0.01" value="1.57">
-        <span>Dőlés β</span><input type="number" class="beta" step="0.01" value="-0.35">
+        x<input type="number" class="px" step="0.1" value="0.0"><span class="u">m</span>
+        y<input type="number" class="py" step="0.1" value="0.0"><span class="u">m</span>
+        <span>Magasság (z)</span><input type="number" class="pz" step="0.1" value="2.7"><span class="u">m</span>
+        <span>Irány α</span><input type="number" class="alpha" step="1" min="0" max="360" value="90"><span class="u">°</span>
+        <span>Dőlés β</span><input type="number" class="beta" step="1" min="-90" max="90" value="-20"><span class="u">°</span>
       </div>
       <div style="margin-top:.6rem"><label class="field">Megjegyzés</label>
         <textarea class="remark" placeholder="kapukamera, a rámpa bejáratára néz"></textarea></div>
@@ -117,11 +119,11 @@
         </label>
       </div>
       <div class="pose">
-        x<input type="number" class="px" step="0.1" value="4.0">
-        y<input type="number" class="py" step="0.1" value="0.0">
-        <span>Magasság (z)</span><input type="number" class="pz" step="0.1" value="2.7">
-        <span>Irány α</span><input type="number" class="alpha" step="0.01" value="1.57">
-        <span>Dőlés β</span><input type="number" class="beta" step="0.01" value="-0.30">
+        x<input type="number" class="px" step="0.1" value="4.0"><span class="u">m</span>
+        y<input type="number" class="py" step="0.1" value="0.0"><span class="u">m</span>
+        <span>Magasság (z)</span><input type="number" class="pz" step="0.1" value="2.7"><span class="u">m</span>
+        <span>Irány α</span><input type="number" class="alpha" step="1" min="0" max="360" value="90"><span class="u">°</span>
+        <span>Dőlés β</span><input type="number" class="beta" step="1" min="-90" max="90" value="-17"><span class="u">°</span>
       </div>
       <div style="margin-top:.6rem"><label class="field">Megjegyzés</label>
         <textarea class="remark" placeholder="második kamera, átfedő látómező"></textarea></div>

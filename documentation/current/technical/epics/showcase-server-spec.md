@@ -52,7 +52,7 @@ annotate, show it"** on a poll — not real-time video. Design around that; do n
 - M3. **Record on/off** per camera — writes that camera's RTSP stream to a file; independent of preview.
   A **"record both / stop both"** button toggles **both** cameras' record checkboxes at once (synced starts).
 - M4. **Experiment metadata** editable in the UI, written to JSON on **Save** (schema §7): experiment
-  **name**, per-camera `position (x,y,z)` + `direction (alpha,beta)` + `remark`, common `datetime`
+  **name**, per-camera `position (x,y,z in metres)` + `direction (alpha,beta in degrees)` + `remark`, common `datetime`
   (+ a **"now"** button) and `description`. `description` and each `remark` are **multiline**. The
   **Save** button sits **beside the global metadata at the top** (not at the bottom).
 - M5. **Experiment directory** chosen in the UI; the metadata file and (if enabled) recordings land there.
@@ -142,7 +142,7 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
     "camera-1": {
       "source_host": "192.168.50.41",
       "position_m":    [0.0, 0.0, 2.7],
-      "direction_rad": { "alpha": 1.57, "beta": -0.35 },
+      "direction_deg": { "alpha": 90, "beta": -20 },
       "remark": "gate cam, facing the ramp entrance",
       "recording_file": "office_lot_gate_camera_trial__camera-1__2026-07-11T090012Z.mp4"
     },
@@ -151,9 +151,11 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
 }
 ```
 
-- `position_m = [x, y, z]` — x,y on the floor, z = mount height (metres, ballpark).
-- `direction_rad.alpha` — azimuth in the x,y plane, `[0, 2π)`. `direction_rad.beta` — elevation from
-  horizontal, `[-π/2, π/2]`, **negative = tilted down**.
+- `position_m = [x, y, z]` — x,y on the floor, z = mount height, all in **metres** (ballpark). The UI
+  shows the unit **`m`** after each field.
+- `direction_deg` — in **degrees** (user-facing and stored). `alpha` = azimuth in the x,y plane,
+  `[0, 360)`. `beta` = elevation from horizontal, `[-90, 90]`, **negative = tilted down**. The UI shows
+  **`°`** after each field.
 - **No credentials in the file** (`source_host` only). `recording_file` present only if that camera was recorded.
 - `description` and each camera `remark` are **multiline** free text (JSON strings may contain `\n`).
 - *(Future: `(position, alpha, beta)` ≈ Spike-3 camera extrinsics; a converter is out of scope here.)*
@@ -172,8 +174,10 @@ Vanilla JS, no framework, no build step. One self-contained `ui.html` served at 
 form → POST `/api/experiment`. **A clean, modern, restrained look — do not over-design.**
 
 **All UI labels/strings are Hungarian (M8).** Save sits **at the top**, beside the global metadata;
-`description` and `remark` are **multiline** textareas; a **"record both / stop both"** button toggles
-both cameras' recording; the height field reads **"Magasság (z)"** (data key `z`).
+the global `description` is a **larger** multiline textarea and each camera `remark` is multiline too; a
+**"record both / stop both"** button toggles both cameras' recording; the height field reads
+**"Magasság (z)"** (data key `z`). Positions are in **metres** and angles in **degrees**, with the unit
+(`m` / `°`) shown **after** each field. The page uses the **full available width** (no fixed max-width).
 
 **Wireframe** (Hungarian labels; the openable reference is the mockup file below)
 ```
@@ -186,7 +190,7 @@ both cameras' recording; the height field reads **"Magasság (z)"** (data key `z
 │ ┌────────── élőkép (auto-frissül) ───────┐ │ ┌────────── élőkép ─────────┐ │
 │ └────────────────────────────────────────┘ │ └───────────────────────────┘ │
 │ [x] Jelölések  [ ] ● FELVÉTEL  Felbontás(al│fő) │ [ ] Jelölések [x] FELVÉTEL │
-│ x[0.0] y[0.0]  Magasság(z)[2.7]  Irány α[1.57]  Dőlés β[-0.35]              │
+│ x[0.0]m y[0.0]m  Magasság(z)[2.7]m   Irány α[90]°  Dőlés β[-20]°            │
 │ Megjegyzés [ ..... többsoros ..... ]        │ Megjegyzés [ ............. ]  │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
