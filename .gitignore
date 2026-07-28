@@ -19,6 +19,10 @@ data/*
 *.pt
 *.onnx
 
+# Showcase field-test tool: throwaway build output + local secrets (camera password).
+.deployment/
+showcase.env
+
 # Generated runtime artifacts.
 reports/artifacts/
 reports/**/*.html
