@@ -152,7 +152,18 @@ Three separate mechanisms, in order of importance:
 - **Explicit pairing does not rely on the timestamp.** Which files belong together is recorded
   **explicitly** in `experiment.json` (§5) — the shared `pair_id` plus each camera's `recordings[]`
   entry. The filename timestamp is a convenience for sorting/grouping on disk, not the source of truth.
-- Recording is **independent** of preview/inference (different stream, no decode). Track state per camera; reflect it in `/api/recording` and the UI (red indicator).
+- **Create the experiment directory (`mkdir -p`) at recording START**, not only at Save — recording begins
+  long before Save is clicked, and a missing directory means ffmpeg cannot open its output and the capture
+  silently never happens. Note the compose volume will otherwise have Docker auto-create a **root-owned**
+  host directory, which can then block writes from the container user; create it in the build/launch
+  script with sane ownership.
+- **Recording state must reflect actual process liveness, not "we spawned it."** `GET /api/recording`
+  must `proc.poll()` each subprocess. If one exited **without** a stop request (camera lost PoE/Wi-Fi,
+  RTSP timeout, network blip), mark that capture **`failed`** — a state visibly distinct from `stopped` —
+  stamp the real `stopped_at`, and keep the entry in the capture log. Otherwise the UI keeps showing a red
+  ● FELVÉTEL while nothing is being written, and the loss is discovered only after the session, when it is
+  unrecoverable.
+- Recording is **independent** of preview/inference (different stream, no decode). Track state per camera; reflect it in `/api/recording` and the UI (red indicator, plus a distinct **failed** indicator).
 
 ---
 
