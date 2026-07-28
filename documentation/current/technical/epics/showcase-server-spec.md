@@ -115,7 +115,14 @@ never written to disk un-hashed (recordings are raw RTSP; overlays are display-o
 
 ## 4. Recording
 
-- One `ffmpeg` subprocess per recording camera: `ffmpeg -rtsp_transport tcp -i <rtsp-main> -c copy -f mp4 -movflags +faststart <path>` (or segmented). Start = spawn; stop = `SIGINT` (clean finalise), then reap.
+- One `ffmpeg` subprocess per recording camera:
+  `ffmpeg -rtsp_transport tcp -i <rtsp-main> -c copy -f mp4 -movflags +frag_keyframe+empty_moov <path>`.
+  Start = spawn; stop = `SIGINT` (clean finalise), then reap.
+- **Crash-safe output is mandatory — do not use `+faststart`.** `+faststart` writes the `moov` atom only
+  at the end, so any abrupt death (container stop, crash, power loss) leaves an **unplayable file and the
+  entire recording is lost**. Measured on a SIGKILL 15 s into a realtime 720p capture: `+faststart` →
+  2.36 MB on disk, **unreadable**; `+frag_keyframe+empty_moov` → recovered; `.mkv` → recovered. Field
+  footage is unrepeatable, so use the fragmented form (or matroska).
 - Output path: `<experiment-dir>/<name_slug>__<camera-id>__<start-ts>.mp4`, where `<start-ts>` is the
   **recording-start** time in UTC ISO-8601 with `:` removed (`strftime('%Y-%m-%dT%H%M%SZ')`, e.g.
   `2026-07-11T090012Z`). The start timestamp is embedded **so the two cameras' files can be paired and
@@ -291,6 +298,10 @@ the existing `ml` extra (Ultralytics + FastALPR). Console entry: `heimdall-showc
   hard-coded port**. With host networking that bind port is the host-accessible port directly.
 - **Volume:** `${HEIMDALL_SHOWCASE_DATA_DIR}:${HEIMDALL_SHOWCASE_DATA_DIR}` (recordings + metadata persist
   on host); optionally mount a models dir so YOLO weights aren't re-downloaded.
+- **Model weights must be pre-provisioned — assume the field network has NO internet.** Ultralytics
+  downloads `yolo11n.pt` when absent and FastALPR downloads its ONNX models on first use; both succeed at
+  the desk and fail on-site. **Bake the weights into the image or mount a models dir**, and verify by
+  starting the container with internet access blocked.
 - **CPU-only.** Base `python:3.12-slim` (arm64) + `apt-get install -y ffmpeg` + `pip install .[ml,showcase]`
   with a **CPU torch wheel**. Do **not** attempt GPU passthrough — the docker nvidia runtime is not
   registered on this host and the native GPU torch is a special `+cu130` build; GPU-in-container is a
