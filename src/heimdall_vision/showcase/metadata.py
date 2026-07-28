@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from heimdall_vision.showcase.recording import (
     CaptureRecord,
@@ -23,6 +23,8 @@ CAMERA_IDS = ("camera-1", "camera-2")
 class ExperimentDetails(BaseModel):
     """Common experiment fields from the UI."""
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str = "experiment"
     datetime: str = ""
     description: str = ""
@@ -31,12 +33,16 @@ class ExperimentDetails(BaseModel):
 class DirectionDeg(BaseModel):
     """Camera direction in degrees."""
 
+    model_config = ConfigDict(extra="forbid")
+
     alpha: float = 0.0
     beta: float = 0.0
 
 
 class CameraMetadata(BaseModel):
     """Per-camera metadata fields from the UI."""
+
+    model_config = ConfigDict(extra="forbid")
 
     source_host: str | None = None
     position_m: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -46,6 +52,8 @@ class CameraMetadata(BaseModel):
 
 class ExperimentMetadataRequest(BaseModel):
     """Request body for saving an experiment metadata file."""
+
+    model_config = ConfigDict(extra="forbid")
 
     experiment_dir: str | None = None
     experiment: ExperimentDetails = Field(default_factory=ExperimentDetails)

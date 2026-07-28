@@ -2,7 +2,9 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from heimdall_vision.showcase.cameras import ShowcaseConfig
 from heimdall_vision.showcase.metadata import ExperimentMetadataRequest, write_experiment_metadata
@@ -114,6 +116,33 @@ def test_experiment_endpoint_writes_metadata_with_empty_recordings(tmp_path: Pat
     assert document["cameras"]["camera-1"]["source_host"] == "192.168.50.41"
     assert document["cameras"]["camera-1"]["recordings"] == []
     assert document["cameras"]["camera-2"]["recordings"] == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"unexpected": True},
+        {"experiment": {"name": "Desk trial", "operator": "Ada"}},
+        {"cameras": {"camera-1": {"position_m": [0, 0, 2.7], "unknown": "field"}}},
+        {"cameras": {"camera-1": {"direction_deg": {"alpha": 90, "beta": -20, "gamma": 0}}}},
+    ],
+)
+def test_experiment_metadata_request_rejects_extra_fields(payload: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        ExperimentMetadataRequest.model_validate(payload)
+
+
+def test_experiment_endpoint_rejects_malformed_metadata_without_writing(tmp_path: Path) -> None:
+    app = create_app(config=ShowcaseConfig(data_dir=tmp_path))
+    client = TestClient(app)
+
+    response = client.post(
+        "/api/experiment",
+        json={"metadata": {"experiment": {"name": "Desk trial", "description": "wrong envelope"}}},
+    )
+
+    assert response.status_code == 422
+    assert list(tmp_path.glob("*.json")) == []
 
 
 def _capture(
