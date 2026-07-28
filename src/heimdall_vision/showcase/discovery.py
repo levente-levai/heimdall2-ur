@@ -1,0 +1,316 @@
+"""LAN camera discovery helpers for the showcase tool.
+
+This module intentionally stays standard-library-only so the standalone
+``scripts/discover_cameras.py`` helper remains useful on a bare field machine.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+import socket
+import struct
+import subprocess
+import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+# Hikvision-registered OUI prefixes (not exhaustive; unknown vendors still get
+# reported when camera ports are open).
+VENDOR_OUIS = {
+    "ac:b9:2f": "Hikvision",
+    "44:47:cc": "Hikvision",
+    "4c:bd:8f": "Hikvision",
+    "58:03:fb": "Hikvision",
+    "c0:56:e3": "Hikvision",
+    "28:57:be": "Hikvision",
+    "bc:ad:28": "Hikvision",
+    "54:c4:15": "Hikvision",
+    "e0:ca:3c": "Hikvision",
+    "24:0f:9b": "Hikvision",
+    "b4:a3:82": "Hikvision",
+    "68:6d:bc": "Hikvision",
+    "00:40:8c": "Axis",
+    "ac:cc:8e": "Axis",
+    "e8:27:25": "Dahua",
+    "38:af:29": "Dahua",
+    "90:02:a9": "Dahua",
+    "3c:ef:8c": "Dahua",
+}
+CAMERA_PORTS = (80, 554, 8000)
+
+
+@dataclass(frozen=True, slots=True)
+class CameraCandidate:
+    """One discovered camera-like network device."""
+
+    host: str
+    mac: str = ""
+    model: str = ""
+    activated: bool | None = None
+    vendor: str = ""
+    open_ports: tuple[int, ...] = ()
+    sources: tuple[str, ...] = field(default_factory=tuple)
+    sadp: dict[str, str] = field(default_factory=dict)
+
+    def to_api_record(self) -> dict[str, object]:
+        """Return the compact shape exposed by the showcase API."""
+
+        return {
+            "host": self.host,
+            "mac": self.mac,
+            "model": self.model or self.vendor,
+            "activated": self.activated,
+        }
+
+
+def local_ipv4_cidr() -> str | None:
+    """Best-effort detection of this host's primary IPv4 network."""
+
+    try:
+        out = subprocess.run(
+            ["ip", "-4", "-brief", "addr"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        match = re.search(r"(\d+\.\d+\.\d+\.\d+/\d+)", line)
+        if match and not match.group(1).startswith(("127.", "172.17.")):
+            return str(ipaddress.ip_network(match.group(1), strict=False))
+    return None
+
+
+def ping(ip: str) -> bool:
+    """Return whether one ICMP ping receives a reply."""
+
+    try:
+        return (
+            subprocess.run(
+                ["ping", "-c", "1", "-W", "1", ip],
+                capture_output=True,
+                timeout=3,
+                check=False,
+            ).returncode
+            == 0
+        )
+    except Exception:
+        return False
+
+
+def arp_table() -> dict[str, str]:
+    """Return ``ip -> mac`` records from the neighbour table."""
+
+    table: dict[str, str] = {}
+    try:
+        out = subprocess.run(
+            ["ip", "neigh", "show"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout
+    except Exception:
+        return table
+    for line in out.splitlines():
+        match = re.match(r"(\d+\.\d+\.\d+\.\d+).*lladdr ([0-9a-f:]{17})", line)
+        if match:
+            table[match.group(1)] = match.group(2).lower()
+    return table
+
+
+def port_open(ip: str, port: int, timeout: float = 0.6) -> bool:
+    """Return whether a TCP port accepts a connection."""
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        return sock.connect_ex((ip, port)) == 0
+
+
+def onvif_discover(timeout: float = 4.0) -> set[str]:
+    """Send a WS-Discovery multicast probe for ONVIF transmitters."""
+
+    probe = f"""<?xml version="1.0" encoding="UTF-8"?>
+<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
+ xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing"
+ xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery"
+ xmlns:dn="http://www.onvif.org/ver10/network/wsdl">
+<e:Header>
+ <w:MessageID>uuid:{uuid.uuid4()}</w:MessageID>
+ <w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To>
+ <w:Action e:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action>
+</e:Header>
+<e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body>
+</e:Envelope>""".encode()
+
+    found: set[str] = set()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+        sock.settimeout(timeout)
+        try:
+            sock.sendto(probe, ("239.255.255.250", 3702))
+        except OSError:
+            return found
+        while True:
+            try:
+                data, addr = sock.recvfrom(65535)
+            except (TimeoutError, OSError):
+                break
+            found.add(addr[0])
+            for url in re.findall(rb"https?://([0-9.]+)[:/]", data):
+                found.add(url.decode())
+    return found
+
+
+def sadp_listen(seconds: float) -> dict[str, dict[str, str]]:
+    """Passively listen for Hikvision SADP broadcasts on UDP 37020."""
+
+    results: dict[str, dict[str, str]] = {}
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("", 37020))
+            mreq = struct.pack("4sl", socket.inet_aton("239.255.255.250"), socket.INADDR_ANY)
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
+        except OSError:
+            return results
+        sock.settimeout(seconds)
+        while True:
+            try:
+                data, addr = sock.recvfrom(65535)
+            except (TimeoutError, OSError):
+                break
+            text = data.decode("utf-8", "ignore")
+            info = {
+                key: (re.search(rf"<{key}>(.*?)</{key}>", text) or [None, ""])[1]
+                for key in ("IPv4Address", "MAC", "DeviceDescription", "Activated", "SoftwareVersion", "DeviceSN")
+            }
+            ip = info.get("IPv4Address") or addr[0]
+            results[ip] = {key: value for key, value in info.items() if value}
+    return results
+
+
+def discover_cameras(
+    *,
+    subnet: str | None = None,
+    sadp_wait: float = 8.0,
+    skip_sweep: bool = False,
+    onvif_timeout: float = 4.0,
+    max_workers: int = 128,
+) -> list[CameraCandidate]:
+    """Discover camera-like devices on the LAN."""
+
+    cidr = subnet or local_ipv4_cidr()
+    alive: list[str] = []
+    if cidr and not skip_sweep:
+        hosts = [str(host) for host in ipaddress.ip_network(cidr, strict=False).hosts()]
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            alive = [ip for ip, ok in zip(hosts, pool.map(ping, hosts), strict=False) if ok]
+
+    return normalize_candidates(
+        alive=alive,
+        arp=arp_table(),
+        onvif=onvif_discover(timeout=onvif_timeout),
+        sadp=sadp_listen(sadp_wait),
+        port_probe=port_open,
+    )
+
+
+def normalize_candidates(
+    *,
+    alive: list[str],
+    arp: dict[str, str],
+    onvif: set[str],
+    sadp: dict[str, dict[str, str]],
+    port_probe: Callable[[str, int], bool],
+) -> list[CameraCandidate]:
+    """Merge raw discovery sources into sorted camera candidates."""
+
+    candidates = sorted(set(alive) | onvif | set(sadp), key=_ip_sort_key)
+    cameras: list[CameraCandidate] = []
+    for ip in candidates:
+        mac = (sadp.get(ip, {}).get("MAC") or arp.get(ip, "")).lower()
+        vendor = VENDOR_OUIS.get(mac[:8], "")
+        open_ports = tuple(port for port in CAMERA_PORTS if port_probe(ip, port))
+        is_camera = bool(vendor) or 554 in open_ports or ip in onvif or ip in sadp
+        if not is_camera:
+            continue
+        sources: list[str] = []
+        if ip in sadp:
+            sources.append("SADP")
+        if ip in onvif:
+            sources.append("ONVIF")
+        if ip in alive:
+            sources.append("ARP")
+        cameras.append(
+            CameraCandidate(
+                host=ip,
+                mac=mac,
+                model=sadp.get(ip, {}).get("DeviceDescription", ""),
+                activated=_activated_value(sadp.get(ip, {}).get("Activated")),
+                vendor=vendor,
+                open_ports=open_ports,
+                sources=tuple(sources),
+                sadp=dict(sadp.get(ip, {})),
+            )
+        )
+    return cameras
+
+
+def format_report(cameras: list[CameraCandidate], *, subnet: str | None = None) -> str:
+    """Format discovered cameras in the legacy CLI style."""
+
+    lines: list[str] = []
+    if subnet:
+        net = ipaddress.ip_network(subnet, strict=False)
+        lines.append(f"Scanning {net} ({net.num_addresses - 2} hosts)")
+        lines.append("")
+    lines.append("=" * 72)
+    if not cameras:
+        lines.extend(
+            [
+                "",
+                "  No cameras found.",
+                "  - Cameras powered? Check the switch's PoE port LEDs.",
+                "  - Brand-new Hikvision units may sit on 192.168.1.64 if no DHCP was offered;",
+                "    try: --subnet 192.168.1.0/24",
+                "  - Un-activated cameras answer SADP but may refuse other traffic.",
+            ]
+        )
+    for camera in cameras:
+        tags = [camera.vendor, *camera.sources]
+        tag_text = " / ".join(tag for tag in tags if tag)
+        lines.append("")
+        lines.append(f"  CAMERA  {camera.host}   {camera.mac or '(mac unknown)'}   {tag_text}")
+        lines.append(f"          open ports: {list(camera.open_ports) or 'none'}")
+        for key, value in camera.sadp.items():
+            lines.append(f"          {key}: {value}")
+        if camera.activated is False:
+            lines.append("          !! NOT ACTIVATED -- set an admin password before it will stream")
+        if 554 in camera.open_ports:
+            lines.append(f"          RTSP main: rtsp://<user>:<pass>@{camera.host}:554/Streaming/Channels/101")
+            lines.append(f"          RTSP sub : rtsp://<user>:<pass>@{camera.host}:554/Streaming/Channels/102")
+        if 80 in camera.open_ports:
+            lines.append(f"          Web UI   : http://{camera.host}/")
+    lines.append("")
+    lines.append("=" * 72)
+    lines.append(f"Found {len(cameras)} camera(s).")
+    return "\n".join(lines)
+
+
+def _activated_value(raw: str | None) -> bool | None:
+    if raw is None or raw == "":
+        return None
+    return raw.lower() == "true"
+
+
+def _ip_sort_key(value: str) -> tuple[int, ...]:
+    try:
+        return tuple(int(part) for part in value.split("."))
+    except ValueError:
+        return (999, 999, 999, 999)
+
