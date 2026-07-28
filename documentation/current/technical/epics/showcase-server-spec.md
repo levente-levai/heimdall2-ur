@@ -50,13 +50,17 @@ annotate, show it"** on a poll — not real-time video. Design around that; do n
 - M1. **Two camera panels** in one HTML page, each auto-refreshing its image.
 - M2. **Overlay on/off** per camera — off = raw snapshot, on = vehicle boxes + plate reads.
 - M3. **Record on/off** per camera — writes that camera's RTSP stream to a file; independent of preview.
+  A **"record both / stop both"** button toggles **both** cameras' record checkboxes at once (synced starts).
 - M4. **Experiment metadata** editable in the UI, written to JSON on **Save** (schema §7): experiment
   **name**, per-camera `position (x,y,z)` + `direction (alpha,beta)` + `remark`, common `datetime`
-  (+ a **"now"** button) and `description`.
+  (+ a **"now"** button) and `description`. `description` and each `remark` are **multiline**. The
+  **Save** button sits **beside the global metadata at the top** (not at the bottom).
 - M5. **Experiment directory** chosen in the UI; the metadata file and (if enabled) recordings land there.
 - M6. **Camera autodetect** — the server finds the cameras on the LAN (reusing the discovery code); the
   UI picks which detected camera is Camera 1 / Camera 2. `showcase.env` may pin hosts as an override.
 - M7. **Human name → filename slug** (§7.1): the experiment name is normalised and used to name recordings.
+- M8. **UI in Hungarian** — all labels and user-facing strings are Hungarian (JSON keys and the API stay
+  English). The height field is labelled **"Magasság (z)"**; the underlying data key is still `z`.
 
 **NICE (only if MUST is solid and the camera API makes it trivial)**
 - N3. Resolution/stream selector — main (101) vs sub (102) per camera.
@@ -112,7 +116,10 @@ never written to disk un-hashed (recordings are raw RTSP; overlays are display-o
 ## 4. Recording
 
 - One `ffmpeg` subprocess per recording camera: `ffmpeg -rtsp_transport tcp -i <rtsp-main> -c copy -f mp4 -movflags +faststart <path>` (or segmented). Start = spawn; stop = `SIGINT` (clean finalise), then reap.
-- Output path: `<experiment-dir>/<name_slug>__<camera-id>__<UTC-timestamp>.mp4`.
+- Output path: `<experiment-dir>/<name_slug>__<camera-id>__<start-ts>.mp4`, where `<start-ts>` is the
+  **recording-start** time in UTC ISO-8601 with `:` removed (`strftime('%Y-%m-%dT%H%M%SZ')`, e.g.
+  `2026-07-11T090012Z`). The start timestamp is embedded **so the two cameras' files can be paired and
+  synced** — a "record both" start gives both files the same reference time.
 - Recording is **independent** of preview/inference (different stream, no decode). Track state per camera; reflect it in `/api/recording` and the UI (red indicator).
 
 ---
@@ -137,7 +144,7 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
       "position_m":    [0.0, 0.0, 2.7],
       "direction_rad": { "alpha": 1.57, "beta": -0.35 },
       "remark": "gate cam, facing the ramp entrance",
-      "recording_file": "office_lot_gate_camera_trial__camera-1__20260711T090012Z.mp4"
+      "recording_file": "office_lot_gate_camera_trial__camera-1__2026-07-11T090012Z.mp4"
     },
     "camera-2": { "...": "same shape" }
   }
@@ -148,6 +155,7 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
 - `direction_rad.alpha` — azimuth in the x,y plane, `[0, 2π)`. `direction_rad.beta` — elevation from
   horizontal, `[-π/2, π/2]`, **negative = tilted down**.
 - **No credentials in the file** (`source_host` only). `recording_file` present only if that camera was recorded.
+- `description` and each camera `remark` are **multiline** free text (JSON strings may contain `\n`).
 - *(Future: `(position, alpha, beta)` ≈ Spike-3 camera extrinsics; a converter is out of scope here.)*
 
 ### 5.1 Name → slug
@@ -161,23 +169,25 @@ strip leading/trailing `_`. Empty → `experiment`.
 
 Vanilla JS, no framework, no build step. One self-contained `ui.html` served at `/`. Each panel
 `setInterval`-polls `/api/cameras/{id}/frame?annotate=<toggle>`; toggles POST recording; Save gathers the
-form → POST `/api/experiment`.
+form → POST `/api/experiment`. **A clean, modern, restrained look — do not over-design.**
 
-**Wireframe**
+**All UI labels/strings are Hungarian (M8).** Save sits **at the top**, beside the global metadata;
+`description` and `remark` are **multiline** textareas; a **"record both / stop both"** button toggles
+both cameras' recording; the height field reads **"Magasság (z)"** (data key `z`).
+
+**Wireframe** (Hungarian labels; the openable reference is the mockup file below)
 ```
-┌──────────────────────── Heimdall — Field Showcase ─────────────────────────┐
-│ experiment name [ Office Lot — Gate Trial ]   dir [ /data/experiments/... ] │
-│ datetime [ 2026-07-11T09:00 ] (now)   description [ ......................] │
-├───────────────── Camera 1 ─────────────────┬────────── Camera 2 ───────────┤
-│ host [192.168.50.41 ▾] (detect)            │ host [192.168.50.42 ▾]        │
-│ ┌────────────────────────────────────────┐ │ ┌───────────────────────────┐ │
-│ │        live image (auto-refresh)       │ │ │      live image           │ │
+┌──────────────── Heimdall — Terepi bemutató ──────────────────  [ Mentés ] ─┐
+│ Név [ Office Lot — Gate Trial ]    Célkönyvtár [ /data/experiments/... ]    │
+│ Időpont [ 2026-07-11T09:00 ] (Most)    Leírás [ ..... többsoros ..... ]     │
+│                                       [ Mindkét kamera felvétele ]          │
+├──────────────── 1. kamera ─────────────────┬────────── 2. kamera ──────────┤
+│ Kamera címe [192.168.50.41 ▾] (Keresés)    │ Kamera címe [192.168.50.42 ▾] │
+│ ┌────────── élőkép (auto-frissül) ───────┐ │ ┌────────── élőkép ─────────┐ │
 │ └────────────────────────────────────────┘ │ └───────────────────────────┘ │
-│ [x] overlay   [ ] ● REC   stream (sub ▾)   │ [ ] overlay  [x] ● REC ...    │
-│ x[0.0] y[0.0] z[2.7]   α[1.57] β[-0.35]     │ x[..] y[..] z[..] α[..] β[..] │
-│ remark [ gate cam, ramp entrance ]         │ remark [ ................ ]   │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                          [ Save experiment.json ]                            │
+│ [x] Jelölések  [ ] ● FELVÉTEL  Felbontás(al│fő) │ [ ] Jelölések [x] FELVÉTEL │
+│ x[0.0] y[0.0]  Magasság(z)[2.7]  Irány α[1.57]  Dőlés β[-0.35]              │
+│ Megjegyzés [ ..... többsoros ..... ]        │ Megjegyzés [ ............. ]  │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 

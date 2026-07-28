@@ -1,94 +1,145 @@
 <!doctype html>
 <!--
-  Heimdall Showcase — UI MOCKUP (layout reference, non-functional).
+  Heimdall Showcase — UI MAKETT (elrendezési referencia, nem működő).
   Companion to showcase-server-spec.md (§6). Open in a browser to see the intended
   two-camera layout. The element ids/classes here are the CONTRACT for the shipped
   page src/heimdall_vision/showcase/ui.html — Codex wires the JS per the spec (§3).
-  Only the "now" button is stubbed below so the page is obviously a mockup.
+  Labels/strings are Hungarian (spec M8). Only the "Most" and "record both" buttons
+  are stubbed below so the page is obviously a mockup.
 -->
-<html lang="en"><head><meta charset="utf-8">
-<title>Heimdall Showcase (mockup)</title>
+<html lang="hu"><head><meta charset="utf-8">
+<title>Heimdall Showcase (makett)</title>
 <style>
-  body{font-family:system-ui,sans-serif;margin:1rem;background:#111;color:#eee}
-  h2{margin:.2rem 0}
-  .banner{background:#5a3;color:#031;padding:.3rem .6rem;border-radius:6px;font-weight:bold;display:inline-block;margin-bottom:.6rem}
-  #experiment label{margin-right:1rem}
-  .row{display:flex;gap:1rem;margin-top:.6rem}
-  .cam{flex:1;border:1px solid #333;padding:.6rem;border-radius:8px;background:#181818}
-  .cam h3{margin:.1rem 0 .4rem}
-  img.view{width:100%;background:#000;aspect-ratio:16/9;object-fit:contain;border-radius:4px}
-  .controls{margin:.4rem 0}
-  label{display:inline-block;margin:.2rem .5rem .2rem 0}
-  input[type=number]{width:5rem}
-  .rec{color:#666} input.record:checked ~ .rec{color:#f33;font-weight:bold}
-  button{cursor:pointer}
-  #save{font-size:1.05rem;padding:.4rem 1rem;margin-top:.8rem}
+  :root{
+    --bg:#0f1216; --panel:#171b21; --panel2:#1d222a; --border:#2a313b;
+    --text:#e6e9ee; --muted:#8b95a3; --accent:#3b82f6; --rec:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;
+       background:var(--bg);color:var(--text);line-height:1.4}
+  .wrap{max-width:1200px;margin:0 auto;padding:1.25rem}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+  h1{font-size:1.25rem;margin:0;font-weight:600}
+  .makett{font-size:.75rem;background:#3a2f10;color:#f5c451;border:1px solid #5a4a17;
+          padding:.15rem .5rem;border-radius:999px;margin-left:.6rem;vertical-align:middle}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-top:1rem}
+  .grid{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:.5rem .8rem;align-items:center}
+  .grid .full{grid-column:1 / -1}
+  label.field{color:var(--muted);font-size:.85rem}
+  input,select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+        border-radius:8px;padding:.45rem .55rem;font:inherit;width:100%}
+  textarea{resize:vertical;min-height:2.6rem}
+  input[type=number]{width:5.5rem}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+         border-radius:8px;padding:.5rem .9rem;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .cams{display:flex;gap:1rem;flex-wrap:wrap;margin-top:.25rem}
+  .cam{flex:1;min-width:340px;background:var(--panel);border:1px solid var(--border);
+       border-radius:12px;padding:1rem}
+  .cam h2{font-size:1rem;margin:0 0 .6rem}
+  img.view{width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;
+           border:1px solid var(--border);border-radius:8px;display:block}
+  .controls{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin:.7rem 0}
+  .controls label{display:inline-flex;align-items:center;gap:.35rem;color:var(--text);font-size:.9rem}
+  .pose{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.85rem}
+  .pose input{width:5rem}
+  .rec{color:var(--muted);font-weight:600;font-size:.9rem}
+  input.record:checked ~ .rec{color:var(--rec)}
+  .toprow{display:flex;gap:.6rem;align-items:center;margin-bottom:.6rem}
+  .toprow select{flex:1}
+  .barbtn{margin-top:.9rem}
+  .muted{color:var(--muted)}
 </style></head>
-<body>
-  <h2>Heimdall — Field Showcase</h2>
-  <div class="banner">MOCKUP — layout reference only, not functional</div>
+<body><div class="wrap">
 
-  <div id="experiment">
-    <label>name <input id="exp-name" placeholder="Office Lot — Gate Trial" size="28"></label>
-    <label>dir <input id="exp-dir" value="/data/experiments/" size="34"></label>
-    <label>datetime <input id="exp-dt" placeholder="2026-07-11T09:00"></label>
-    <button id="exp-now" type="button">now</button>
-    <label>description <input id="exp-desc" placeholder="office lot, gate camera, sunny" size="44"></label>
+  <div class="topbar">
+    <h1>Heimdall — Terepi bemutató <span class="makett">MAKETT — csak elrendezés</span></h1>
+    <button id="save" class="primary" type="button">Kísérlet mentése</button>
+    <span id="save-status" class="muted"></span>
   </div>
 
-  <div class="row">
-    <!-- Camera panels are identical; both are spelled out so the mockup renders as intended. -->
+  <div class="card" id="experiment">
+    <div class="grid">
+      <label class="field" for="exp-name">Név</label>
+      <input id="exp-name" placeholder="Iroda parkoló — kapukamera próba">
+      <label class="field" for="exp-dir">Célkönyvtár</label>
+      <input id="exp-dir" value="/data/experiments/">
+      <label class="field" for="exp-dt">Időpont</label>
+      <div style="display:flex;gap:.5rem"><input id="exp-dt" placeholder="2026-07-11T09:00">
+        <button id="exp-now" type="button">Most</button></div>
+      <label class="field" for="exp-desc">Leírás</label>
+      <textarea id="exp-desc" placeholder="iroda parkoló, kapukamera a bejáratnál, napos idő&#10;(többsoros)"></textarea>
+    </div>
+    <button id="record-both" class="barbtn" type="button">Mindkét kamera felvétele</button>
+  </div>
+
+  <div class="cams">
+    <!-- A két kamerapanel azonos; mindkettő ki van írva, hogy a makett rendben jelenjen meg. -->
     <div class="cam" data-cam="camera-1">
-      <h3>Camera 1</h3>
-      <div><label>host
-        <select class="host"><option>192.168.50.41</option></select></label>
-        <button class="detect" type="button">detect</button></div>
-      <img class="view" alt="camera 1 preview"
-        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='100%25' height='100%25' fill='%23000'/%3E%3Ctext x='50%25' y='50%25' fill='%23555' font-family='sans-serif' font-size='26' text-anchor='middle' dominant-baseline='middle'%3ECamera 1 preview%3C/text%3E%3C/svg%3E">
+      <h2>1. kamera</h2>
+      <div class="toprow"><span class="field">Kamera címe</span>
+        <select class="host"><option>192.168.50.41</option></select>
+        <button class="detect" type="button">Keresés</button></div>
+      <img class="view" alt="1. kamera élőkép"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='100%25' height='100%25' fill='%23000'/%3E%3Ctext x='50%25' y='50%25' fill='%23445' font-family='sans-serif' font-size='26' text-anchor='middle' dominant-baseline='middle'%3E1. kamera — élőkép%3C/text%3E%3C/svg%3E">
       <div class="controls">
-        <label><input type="checkbox" class="overlay" checked> overlay</label>
-        <label><input type="checkbox" class="record"> <span class="rec">● REC</span></label>
-        <label>stream <select class="stream"><option>sub</option><option>main</option></select></label>
+        <label><input type="checkbox" class="overlay" checked> Jelölések</label>
+        <label><input type="checkbox" class="record"> <span class="rec">● FELVÉTEL</span></label>
+        <label>Felbontás
+          <select class="stream"><option value="sub">alacsony</option><option value="main">teljes</option></select>
+        </label>
       </div>
-      <div class="controls">
+      <div class="pose">
         x<input type="number" class="px" step="0.1" value="0.0">
         y<input type="number" class="py" step="0.1" value="0.0">
-        z<input type="number" class="pz" step="0.1" value="2.7">
-        &nbsp; α<input type="number" class="alpha" step="0.01" value="1.57">
-        β<input type="number" class="beta" step="0.01" value="-0.35">
+        <span>Magasság (z)</span><input type="number" class="pz" step="0.1" value="2.7">
+        <span>Irány α</span><input type="number" class="alpha" step="0.01" value="1.57">
+        <span>Dőlés β</span><input type="number" class="beta" step="0.01" value="-0.35">
       </div>
-      <div class="controls">remark <input class="remark" size="42" placeholder="gate cam, facing the ramp entrance"></div>
+      <div style="margin-top:.6rem"><label class="field">Megjegyzés</label>
+        <textarea class="remark" placeholder="kapukamera, a rámpa bejáratára néz"></textarea></div>
     </div>
 
     <div class="cam" data-cam="camera-2">
-      <h3>Camera 2</h3>
-      <div><label>host
-        <select class="host"><option>192.168.50.42</option></select></label>
-        <button class="detect" type="button">detect</button></div>
-      <img class="view" alt="camera 2 preview"
-        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='100%25' height='100%25' fill='%23000'/%3E%3Ctext x='50%25' y='50%25' fill='%23555' font-family='sans-serif' font-size='26' text-anchor='middle' dominant-baseline='middle'%3ECamera 2 preview%3C/text%3E%3C/svg%3E">
+      <h2>2. kamera</h2>
+      <div class="toprow"><span class="field">Kamera címe</span>
+        <select class="host"><option>192.168.50.42</option></select>
+        <button class="detect" type="button">Keresés</button></div>
+      <img class="view" alt="2. kamera élőkép"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='100%25' height='100%25' fill='%23000'/%3E%3Ctext x='50%25' y='50%25' fill='%23445' font-family='sans-serif' font-size='26' text-anchor='middle' dominant-baseline='middle'%3E2. kamera — élőkép%3C/text%3E%3C/svg%3E">
       <div class="controls">
-        <label><input type="checkbox" class="overlay"> overlay</label>
-        <label><input type="checkbox" class="record" checked> <span class="rec">● REC</span></label>
-        <label>stream <select class="stream"><option>sub</option><option>main</option></select></label>
+        <label><input type="checkbox" class="overlay"> Jelölések</label>
+        <label><input type="checkbox" class="record"> <span class="rec">● FELVÉTEL</span></label>
+        <label>Felbontás
+          <select class="stream"><option value="sub">alacsony</option><option value="main">teljes</option></select>
+        </label>
       </div>
-      <div class="controls">
+      <div class="pose">
         x<input type="number" class="px" step="0.1" value="4.0">
         y<input type="number" class="py" step="0.1" value="0.0">
-        z<input type="number" class="pz" step="0.1" value="2.7">
-        &nbsp; α<input type="number" class="alpha" step="0.01" value="1.57">
-        β<input type="number" class="beta" step="0.01" value="-0.30">
+        <span>Magasság (z)</span><input type="number" class="pz" step="0.1" value="2.7">
+        <span>Irány α</span><input type="number" class="alpha" step="0.01" value="1.57">
+        <span>Dőlés β</span><input type="number" class="beta" step="0.01" value="-0.30">
       </div>
-      <div class="controls">remark <input class="remark" size="42" placeholder="second camera, overlapping view"></div>
+      <div style="margin-top:.6rem"><label class="field">Megjegyzés</label>
+        <textarea class="remark" placeholder="második kamera, átfedő látómező"></textarea></div>
     </div>
   </div>
 
-  <p><button id="save" type="button">Save experiment.json</button> <span id="save-status"></span></p>
-
   <script>
-    // Mockup stub only — the real page polls /api/cameras/{id}/frame and POSTs /api/experiment (spec §3).
-    document.getElementById('exp-now').onclick = () => {
+    // Makett-csonk. Az éles oldal a /api/cameras/{id}/frame végpontot pollozza és a
+    // /api/experiment végpontra POST-ol (spec §3).
+    document.getElementById('exp-now').onclick = () =>
       document.getElementById('exp-dt').value = new Date().toISOString().slice(0, 16);
+
+    const both = document.getElementById('record-both');
+    both.onclick = () => {
+      const boxes = [...document.querySelectorAll('input.record')];
+      const turnOn = !boxes.every(b => b.checked);   // if not all recording -> start both
+      boxes.forEach(b => { b.checked = turnOn; });
+      both.textContent = turnOn ? 'Felvétel leállítása' : 'Mindkét kamera felvétele';
     };
   </script>
-</body></html>
+</div></body></html>
