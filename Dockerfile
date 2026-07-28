@@ -12,7 +12,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ffmpeg iputils-ping libcap2-bin \
+    && setcap cap_net_raw+ep /usr/bin/ping \
+    && getcap /usr/bin/ping | grep -q 'cap_net_raw' \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml README.md ./

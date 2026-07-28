@@ -17,6 +17,8 @@ Before field use:
   1. cp showcase.env.example showcase.env
   2. Fill in HEIMDALL_SHOWCASE_CAMERA_PASSWORD.
   3. Pre-provision models in HEIMDALL_SHOWCASE_HOST_MODELS_DIR for offline use.
+  4. Ensure the runtime user owns the data/model roots; this script refuses
+     root-owned caches because the container runs as the build user.
 EOF
 }
 
@@ -52,13 +54,59 @@ set +a
 
 data_dir="${HEIMDALL_SHOWCASE_DATA_DIR:-/data/experiments}"
 host_models_dir="${HEIMDALL_SHOWCASE_HOST_MODELS_DIR:-/data/heimdall-models}"
+runtime_uid="$(id -u)"
+runtime_gid="$(id -g)"
+
+if [[ "${runtime_uid}" == "0" ]]; then
+  echo "ERROR: run ./build-showcase.sh as the non-root field user, not root." >&2
+  exit 1
+fi
+
+ownership_fix="sudo chown -R ${runtime_uid}:${runtime_gid} ${data_dir} ${host_models_dir}"
+
+ensure_owned_writable() {
+  local path="$1"
+  local bad_path
+
+  if [[ ! -w "${path}" ]]; then
+    echo "ERROR: ${path} is not writable by runtime user ${runtime_uid}:${runtime_gid}." >&2
+    echo "Run: ${ownership_fix}" >&2
+    exit 1
+  fi
+
+  bad_path="$(find "${path}" \( ! -uid "${runtime_uid}" -o ! -gid "${runtime_gid}" \) -print -quit 2>/dev/null || true)"
+  if [[ -n "${bad_path}" ]]; then
+    echo "ERROR: ${path} contains files not owned by runtime user ${runtime_uid}:${runtime_gid}." >&2
+    echo "First mismatched path: ${bad_path}" >&2
+    echo "Run: ${ownership_fix}" >&2
+    exit 1
+  fi
+
+  bad_path="$(find "${path}" -type d ! -perm -u=rwx -print -quit 2>/dev/null || true)"
+  if [[ -n "${bad_path}" ]]; then
+    echo "ERROR: ${path} contains a directory that is not readable/writable/searchable by its owner." >&2
+    echo "First mismatched path: ${bad_path}" >&2
+    echo "Run: chmod -R u+rwX ${data_dir} ${host_models_dir}" >&2
+    exit 1
+  fi
+}
+
+if ! mkdir -p "${data_dir}" "${host_models_dir}"; then
+  echo "ERROR: could not create host data/model roots." >&2
+  echo "Run: sudo mkdir -p ${data_dir} ${host_models_dir} && ${ownership_fix}" >&2
+  exit 1
+fi
+
+ensure_owned_writable "${data_dir}"
+ensure_owned_writable "${host_models_dir}"
 
 mkdir -p \
-  "${data_dir}" \
   "${host_models_dir}/.cache/fast-plate-ocr" \
   "${host_models_dir}/.cache/open-image-models" \
   "${host_models_dir}/torch" \
   "${host_models_dir}/ultralytics"
+
+ensure_owned_writable "${host_models_dir}"
 
 docker build -t "${image_tag}" "${root_dir}"
 
@@ -71,6 +119,7 @@ services:
   heimdall-showcase:
     image: ${image_tag}
     network_mode: host
+    user: "${runtime_uid}:${runtime_gid}"
     env_file:
       - showcase.env
     environment:
@@ -90,6 +139,9 @@ EOF
   echo "image_tag=${image_tag}"
   echo "data_dir=${data_dir}"
   echo "host_models_dir=${host_models_dir}"
+  echo "runtime_uid=${runtime_uid}"
+  echo "runtime_gid=${runtime_gid}"
+  echo "runtime_user=${runtime_uid}:${runtime_gid}"
 } > "${deploy_dir}/build-info.txt"
 
 echo "Built ${image_tag} and staged ${deploy_dir}/"

@@ -5,9 +5,21 @@
 1. Copy `showcase.env.example` to `showcase.env`.
 2. Set `HEIMDALL_SHOWCASE_CAMERA_PASSWORD`.
 3. Keep `HEIMDALL_SHOWCASE_HOST_MODELS_DIR` on persistent host storage, for example `/data/heimdall-models`.
-4. Put `yolo11n.pt` at the path mapped to `HEIMDALL_SHOWCASE_YOLO_MODEL` inside the container, normally `/models/yolo11n.pt`.
-5. Pre-warm or stage FastALPR's ONNX/cache files under the mounted model directory. The container sets `HOME=/models`, so default FastALPR caches should be under `/models/.cache/open-image-models` and `/models/.cache/fast-plate-ocr`.
-6. Run `./build-showcase.sh` before field work; arm64 torch/Ultralytics installs can be slow.
+4. Ensure the field user owns both mounted roots before build/launch:
+
+   ```bash
+   set -a; . showcase.env; set +a
+   sudo chown -R "$(id -u):$(id -g)" \
+     "${HEIMDALL_SHOWCASE_DATA_DIR:-/data/experiments}" \
+     "${HEIMDALL_SHOWCASE_HOST_MODELS_DIR:-/data/heimdall-models}"
+   ```
+
+   `build-showcase.sh` and `launch-showcase.sh` refuse to continue if these paths contain root-owned cache files, because the container runs as the generated host UID/GID.
+5. Put `yolo11n.pt` at the path mapped to `HEIMDALL_SHOWCASE_YOLO_MODEL` inside the container, normally `/models/yolo11n.pt`.
+6. Pre-warm or stage FastALPR's ONNX/cache files under the mounted model directory. The container sets `HOME=/models`, so default FastALPR caches should be under `/models/.cache/open-image-models` and `/models/.cache/fast-plate-ocr`.
+7. Run `./build-showcase.sh` before field work; arm64 torch/Ultralytics installs can be slow.
+
+Existing fixed-name `/data/experiments/experiment.json` files from older builds are now stale/orphaned. New saves are append-only files named `<slug>__experiment__<saved-at>.json`.
 
 ## Offline Model Check
 
@@ -15,6 +27,7 @@ After the image is built and models are staged, verify that inference does not n
 
 ```bash
 docker run --rm --network none \
+  --user "$(id -u):$(id -g)" \
   --env-file showcase.env \
   -v "${HEIMDALL_SHOWCASE_HOST_MODELS_DIR:-/data/heimdall-models}:/models" \
   heimdall-showcase:local \
