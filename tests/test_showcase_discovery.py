@@ -1,4 +1,21 @@
-from heimdall_vision.showcase.discovery import CameraCandidate, format_report, normalize_candidates
+import logging
+import socket
+
+import pytest
+
+from heimdall_vision.showcase import discovery
+from heimdall_vision.showcase.discovery import CameraCandidate, format_report, normalize_candidates, sadp_listen
+
+SADP_REPLY = b"""<?xml version="1.0" encoding="utf-8"?>
+<ProbeMatch>
+  <IPv4Address>192.168.1.64</IPv4Address>
+  <MAC>ac:b9:2f:92:3e:ed</MAC>
+  <DeviceDescription>DS-2CD2T66G2-2I</DeviceDescription>
+  <Activated>false</Activated>
+  <DHCP>true</DHCP>
+  <SoftwareVersion>V5.7.18</SoftwareVersion>
+  <DeviceSN>DS-2CD2T66G2-2I012345</DeviceSN>
+</ProbeMatch>"""
 
 
 def test_normalize_candidates_merges_sources_and_sadp_metadata() -> None:
@@ -52,3 +69,122 @@ def test_format_report_handles_no_cameras() -> None:
     assert "No cameras found." in report
     assert "Found 0 camera(s)." in report
 
+
+def test_sadp_listen_sends_inquiry_to_all_broadcasts_and_uses_source_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_socket = _FakeSadpSocket(replies=[(SADP_REPLY, ("192.168.0.228", discovery.SADP_PORT))])
+    monkeypatch.setattr(discovery.socket, "socket", lambda _family, _kind: fake_socket)
+
+    sadp = sadp_listen(0, cidr="192.168.0.0/24")
+
+    destinations = {destination for _data, destination in fake_socket.sent}
+    assert destinations == {
+        ("239.255.255.250", discovery.SADP_PORT),
+        ("255.255.255.255", discovery.SADP_PORT),
+        ("192.168.0.255", discovery.SADP_PORT),
+    }
+    assert all(b"<Types>inquiry</Types>" in data for data, _destination in fake_socket.sent)
+    assert "192.168.0.228" in sadp
+    assert sadp["192.168.0.228"]["IPv4Address"] == "192.168.1.64"
+
+    cameras = normalize_candidates(alive=[], arp={}, onvif=set(), sadp=sadp, port_probe=lambda _ip, _port: False)
+    assert len(cameras) == 1
+    assert cameras[0].host == "192.168.0.228"
+    assert cameras[0].model == "DS-2CD2T66G2-2I"
+    assert cameras[0].activated is False
+    assert cameras[0].to_api_record()["activated"] is False
+
+
+def test_sadp_listen_continues_when_multicast_join_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake_socket = _FakeSadpSocket(
+        replies=[(SADP_REPLY, ("192.168.0.187", discovery.SADP_PORT))],
+        fail_multicast_join=True,
+    )
+    monkeypatch.setattr(discovery.socket, "socket", lambda _family, _kind: fake_socket)
+
+    with caplog.at_level(logging.WARNING, logger=discovery.__name__):
+        sadp = sadp_listen(0, cidr="192.168.0.0/24")
+
+    assert fake_socket.binds == [("", discovery.SADP_PORT)]
+    assert "could not join SADP multicast group" in caplog.text
+    assert sadp["192.168.0.187"]["DeviceDescription"] == "DS-2CD2T66G2-2I"
+
+
+def test_sadp_listen_bind_failure_uses_degraded_fallback_and_still_sends_probe(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake_socket = _FakeSadpSocket(fail_sadp_bind=True)
+    monkeypatch.setattr(discovery.socket, "socket", lambda _family, _kind: fake_socket)
+
+    with caplog.at_level(logging.WARNING, logger=discovery.__name__):
+        sadp = sadp_listen(0, cidr="192.168.0.0/24")
+
+    assert fake_socket.binds == [("", discovery.SADP_PORT), ("", 0)]
+    assert {destination for _data, destination in fake_socket.sent}
+    assert "broadcast replies to 37020 may be missed" in caplog.text
+    assert sadp == {}
+
+
+def test_discover_cameras_passes_computed_cidr_to_sadp(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen_cidrs: list[str | None] = []
+    monkeypatch.setattr(discovery, "arp_table", lambda: {})
+    monkeypatch.setattr(discovery, "onvif_discover", lambda timeout: set())
+    monkeypatch.setattr(discovery, "sadp_listen", lambda _seconds, *, cidr=None: seen_cidrs.append(cidr) or {})
+
+    cameras = discovery.discover_cameras(subnet="192.168.0.0/24", skip_sweep=True)
+
+    assert cameras == []
+    assert seen_cidrs == ["192.168.0.0/24"]
+
+
+class _FakeSadpSocket:
+    def __init__(
+        self,
+        *,
+        replies: list[tuple[bytes, tuple[str, int]]] | None = None,
+        fail_sadp_bind: bool = False,
+        fail_multicast_join: bool = False,
+    ) -> None:
+        self.replies = list(replies or [])
+        self.fail_sadp_bind = fail_sadp_bind
+        self.fail_multicast_join = fail_multicast_join
+        self.binds: list[tuple[str, int]] = []
+        self.sent: list[tuple[bytes, tuple[str, int]]] = []
+        self.sockopts: list[tuple[int, int, object]] = []
+        self.timeout: float | None = None
+        self.closed = False
+
+    def __enter__(self) -> "_FakeSadpSocket":
+        return self
+
+    def __exit__(self, _exc_type: object, _exc: object, _traceback: object) -> None:
+        self.close()
+
+    def setsockopt(self, level: int, option: int, value: object) -> None:
+        self.sockopts.append((level, option, value))
+        if self.fail_multicast_join and level == socket.IPPROTO_IP and option == socket.IP_ADD_MEMBERSHIP:
+            raise OSError("multicast join denied")
+
+    def bind(self, address: tuple[str, int]) -> None:
+        self.binds.append(address)
+        if self.fail_sadp_bind and address[1] == discovery.SADP_PORT:
+            raise OSError("address already in use")
+
+    def sendto(self, data: bytes, destination: tuple[str, int]) -> None:
+        self.sent.append((data, destination))
+
+    def settimeout(self, timeout: float) -> None:
+        self.timeout = timeout
+
+    def recvfrom(self, _size: int) -> tuple[bytes, tuple[str, int]]:
+        if not self.replies:
+            raise TimeoutError
+        return self.replies.pop(0)
+
+    def close(self) -> None:
+        self.closed = True
