@@ -247,10 +247,8 @@ Two scripts at the **project root**, both `set -euo pipefail`, both with `--help
 2. **If `.deployment/` is missing → fail explicitly**, e.g.:
    `ERROR: .deployment/ not found — run ./build-showcase.sh first (it builds the image and stages the
    launch bundle).` Exit non-zero.
-3. Honor **`HEIMDALL_SHOWCASE_PORT`** (from `showcase.env`): the server binds
-   `0.0.0.0:$HEIMDALL_SHOWCASE_PORT`, which — under host networking (§10) — **is** the host-accessible
-   port. `docker compose -f .deployment/docker-compose.yml up` (add a `--detach`/`-d` option), then print
-   `UI: http://<host>:${HEIMDALL_SHOWCASE_PORT}/`.
+3. `docker compose -f .deployment/docker-compose.yml up` (add a `--detach`/`-d` option), then print
+   `UI: http://<host>:${HEIMDALL_SHOWCASE_PORT}/`. The port comes from `showcase.env` — never hard-coded.
 
 Both scripts must show worked examples in `--help`, e.g.:
 ```
@@ -289,12 +287,8 @@ the existing `ml` extra (Ultralytics + FastALPR). Console entry: `heimdall-showc
 - **One image, one service.** FastAPI/uvicorn serves UI **and** API. No nginx, no CORS.
 - **`network_mode: host` — required.** Autodetect uses L2 broadcast (ARP/ONVIF/SADP); a bridged/NAT
   container sees nothing. Host networking also makes camera ISAPI/RTSP directly reachable.
-- **Port — settable via `HEIMDALL_SHOWCASE_PORT`.** The server (uvicorn `--port`) binds
-  `0.0.0.0:${HEIMDALL_SHOWCASE_PORT}`. Under host networking there is **no docker port-mapping** (a
-  `ports:` entry is ignored), so the bind port **is** the host-accessible port — there is no separate
-  fixed-internal port to remap. Changing the env var changes the reachable port; the launcher prints the
-  matching URL. (A fixed-internal / mapped-external split would require **bridge** networking, which
-  breaks broadcast autodetect — so it is deliberately not used.)
+- **Port:** the server binds `0.0.0.0:${HEIMDALL_SHOWCASE_PORT}` (uvicorn `--port`) — **never a
+  hard-coded port**. With host networking that bind port is the host-accessible port directly.
 - **Volume:** `${HEIMDALL_SHOWCASE_DATA_DIR}:${HEIMDALL_SHOWCASE_DATA_DIR}` (recordings + metadata persist
   on host); optionally mount a models dir so YOLO weights aren't re-downloaded.
 - **CPU-only.** Base `python:3.12-slim` (arm64) + `apt-get install -y ffmpeg` + `pip install .[ml,showcase]`
