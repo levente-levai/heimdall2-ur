@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+  Heimdall Showcase — UI MOCKUP (layout reference, non-functional).
+  Companion to showcase-server-spec.md (§6). Open in a browser to see the intended
+  two-camera layout. The element ids/classes here are the CONTRACT for the shipped
+  page src/heimdall_vision/showcase/ui.html — Codex wires the JS per the spec (§3).
+  Only the "now" button is stubbed below so the page is obviously a mockup.
+-->
+<html lang="en"><head><meta charset="utf-8">
+<title>Heimdall Showcase (mockup)</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:1rem;background:#111;color:#eee}
+  h2{margin:.2rem 0}
+  .banner{background:#5a3;color:#031;padding:.3rem .6rem;border-radius:6px;font-weight:bold;display:inline-block;margin-bottom:.6rem}
+  #experiment label{margin-right:1rem}
+  .row{display:flex;gap:1rem;margin-top:.6rem}
+  .cam{flex:1;border:1px solid #333;padding:.6rem;border-radius:8px;background:#181818}
+  .cam h3{margin:.1rem 0 .4rem}
+  img.view{width:100%;background:#000;aspect-ratio:16/9;object-fit:contain;border-radius:4px}
+  .controls{margin:.4rem 0}
+  label{display:inline-block;margin:.2rem .5rem .2rem 0}
+  input[type=number]{width:5rem}
+  .rec{color:#666} input.record:checked ~ .rec{color:#f33;font-weight:bold}
+  button{cursor:pointer}
+  #save{font-size:1.05rem;padding:.4rem 1rem;margin-top:.8rem}
+</style></head>
+<body>
+  <h2>Heimdall — Field Showcase</h2>
+  <div class="banner">MOCKUP — layout reference only, not functional</div>
+
+  <div id="experiment">
+    <label>name <input id="exp-name" placeholder="Office Lot — Gate Trial" size="28"></label>
+    <label>dir <input id="exp-dir" value="/data/experiments/" size="34"></label>
+    <label>datetime <input id="exp-dt" placeholder="2026-07-11T09:00"></label>
+    <button id="exp-now" type="button">now</button>
+    <label>description <input id="exp-desc" placeholder="office lot, gate camera, sunny" size="44"></label>
+  </div>
+
+  <div class="row">
+    <!-- Camera panels are identical; both are spelled out so the mockup renders as intended. -->
+    <div class="cam" data-cam="camera-1">
+      <h3>Camera 1</h3>
+      <div><label>host
+        <select class="host"><option>192.168.50.41</option></select></label>
+        <button class="detect" type="button">detect</button></div>
+      <img class="view" alt="camera 1 preview"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='100%25' height='100%25' fill='%23000'/%3E%3Ctext x='50%25' y='50%25' fill='%23555' font-family='sans-serif' font-size='26' text-anchor='middle' dominant-baseline='middle'%3ECamera 1 preview%3C/text%3E%3C/svg%3E">
+      <div class="controls">
+        <label><input type="checkbox" class="overlay" checked> overlay</label>
+        <label><input type="checkbox" class="record"> <span class="rec">● REC</span></label>
+        <label>stream <select class="stream"><option>sub</option><option>main</option></select></label>
+      </div>
+      <div class="controls">
+        x<input type="number" class="px" step="0.1" value="0.0">
+        y<input type="number" class="py" step="0.1" value="0.0">
+        z<input type="number" class="pz" step="0.1" value="2.7">
+        &nbsp; α<input type="number" class="alpha" step="0.01" value="1.57">
+        β<input type="number" class="beta" step="0.01" value="-0.35">
+      </div>
+      <div class="controls">remark <input class="remark" size="42" placeholder="gate cam, facing the ramp entrance"></div>
+    </div>
+
+    <div class="cam" data-cam="camera-2">
+      <h3>Camera 2</h3>
+      <div><label>host
+        <select class="host"><option>192.168.50.42</option></select></label>
+        <button class="detect" type="button">detect</button></div>
+      <img class="view" alt="camera 2 preview"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='100%25' height='100%25' fill='%23000'/%3E%3Ctext x='50%25' y='50%25' fill='%23555' font-family='sans-serif' font-size='26' text-anchor='middle' dominant-baseline='middle'%3ECamera 2 preview%3C/text%3E%3C/svg%3E">
+      <div class="controls">
+        <label><input type="checkbox" class="overlay"> overlay</label>
+        <label><input type="checkbox" class="record" checked> <span class="rec">● REC</span></label>
+        <label>stream <select class="stream"><option>sub</option><option>main</option></select></label>
+      </div>
+      <div class="controls">
+        x<input type="number" class="px" step="0.1" value="4.0">
+        y<input type="number" class="py" step="0.1" value="0.0">
+        z<input type="number" class="pz" step="0.1" value="2.7">
+        &nbsp; α<input type="number" class="alpha" step="0.01" value="1.57">
+        β<input type="number" class="beta" step="0.01" value="-0.30">
+      </div>
+      <div class="controls">remark <input class="remark" size="42" placeholder="second camera, overlapping view"></div>
+    </div>
+  </div>
+
+  <p><button id="save" type="button">Save experiment.json</button> <span id="save-status"></span></p>
+
+  <script>
+    // Mockup stub only — the real page polls /api/cameras/{id}/frame and POSTs /api/experiment (spec §3).
+    document.getElementById('exp-now').onclick = () => {
+      document.getElementById('exp-dt').value = new Date().toISOString().slice(0, 16);
+    };
+  </script>
+</body></html>

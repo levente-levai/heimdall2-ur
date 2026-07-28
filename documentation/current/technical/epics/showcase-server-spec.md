@@ -181,45 +181,11 @@ form → POST `/api/experiment`.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Reference HTML skeleton** (Codex fills in the JS; structure + IDs are the contract):
-```html
-<!doctype html><html><head><meta charset="utf-8"><title>Heimdall Showcase</title>
-<style>
-  body{font-family:system-ui;margin:1rem;background:#111;color:#eee}
-  .row{display:flex;gap:1rem} .cam{flex:1;border:1px solid #333;padding:.5rem;border-radius:8px}
-  img{width:100%;background:#000;aspect-ratio:16/9;object-fit:contain}
-  .rec-on{color:#f33;font-weight:bold} label{display:inline-block;margin:.2rem .4rem}
-  input[type=number]{width:5rem}
-</style></head><body>
-  <h2>Heimdall — Field Showcase</h2>
-  <div id="experiment">
-    <label>name <input id="exp-name"></label>
-    <label>dir <input id="exp-dir" size="40"></label>
-    <label>datetime <input id="exp-dt"></label> <button id="exp-now">now</button>
-    <label>description <input id="exp-desc" size="50"></label>
-  </div>
-  <div class="row">
-    <div class="cam" data-cam="camera-1">
-      <div><label>host <select class="host"></select></label> <button class="detect">detect</button></div>
-      <img class="view">
-      <div>
-        <label><input type="checkbox" class="overlay" checked> overlay</label>
-        <label><input type="checkbox" class="record"> <span class="rec">● REC</span></label>
-        <label>stream <select class="stream"><option>sub</option><option>main</option></select></label>
-      </div>
-      <div>
-        x<input type="number" class="px" step="0.1"> y<input type="number" class="py" step="0.1">
-        z<input type="number" class="pz" step="0.1">
-        α<input type="number" class="alpha" step="0.01"> β<input type="number" class="beta" step="0.01">
-      </div>
-      <div>remark <input class="remark" size="40"></div>
-    </div>
-    <div class="cam" data-cam="camera-2"><!-- identical structure --></div>
-  </div>
-  <p><button id="save">Save experiment.json</button> <span id="save-status"></span></p>
-<script>/* poll frames, wire toggles, POST /api/experiment — see §3 */</script>
-</body></html>
-```
+**Reference HTML mockup:** [`showcase-ui-mockup.html`](showcase-ui-mockup.html), beside this spec —
+open it in a browser to see the intended two-camera layout. **The element ids/classes in that file
+are the contract**; the shipped page is `src/heimdall_vision/showcase/ui.html` (§9), with the JS wired
+per §3 (poll `/api/cameras/{id}/frame`, toggle recording, POST `/api/experiment`). The mockup is
+layout-only (both panels spelled out, placeholder previews, the `now` button stubbed).
 
 ---
 
