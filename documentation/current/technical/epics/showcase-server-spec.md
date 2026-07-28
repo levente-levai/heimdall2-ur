@@ -296,7 +296,12 @@ Two scripts at the **project root**, both `set -euo pipefail`, both with `--help
 2. Preconditions: `docker` present; **`showcase.env` exists** (else fail with: "copy `showcase.env.example`
    → `showcase.env` and fill in the camera password").
 3. **Recreate `.deployment/` from scratch** (`rm -rf .deployment && mkdir .deployment`).
-4. Build the Docker image: `docker build -t heimdall-showcase:local .`.
+4. Build the Docker image **from scratch by default**: `docker build --pull --no-cache -t heimdall-showcase:local .`.
+   The image bakes in `src/` (`COPY src ./src` + `pip install .`), so a reused layer can ship stale code to
+   the field while the build log reassuringly prints `CACHED`. The rebuild costs minutes (arm64
+   torch/ultralytics) and buys certainty that the launched image matches the working tree. A `--cached`
+   flag opts into layer reuse for local iteration only, and warns that it must not be used for a field build.
+   Record `build_mode` and the resulting `image_id` in `build-info.txt` so a bundle is auditable after the fact.
 5. Emit into `.deployment/`: a rendered `docker-compose.yml` (§11), a copy of `showcase.env`, and a
    `build-info.txt` (UTC time, `git rev-parse --short HEAD`, image tag).
 6. Print the next step: "now run `./launch-showcase.sh`".

@@ -3,13 +3,23 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./build-showcase.sh [--help]
+Usage: ./build-showcase.sh [--cached] [--help]
 
 Build the heimdall-showcase Docker image and stage a ready-to-launch bundle in
 .deployment/. Run this before ./launch-showcase.sh.
 
+By default the image is rebuilt FROM SCRATCH (docker build --pull --no-cache),
+so what you launch always matches the working tree. This takes several minutes
+(torch/ultralytics on arm64) but removes any doubt about a stale layer shipping
+to the field.
+
+Options:
+  --cached    Reuse Docker layer cache (fast, for local iteration only).
+              Do NOT use for a field build.
+
 Examples:
-  ./build-showcase.sh              # build image + stage .deployment/
+  ./build-showcase.sh              # full rebuild + stage .deployment/  (use this for the field)
+  ./build-showcase.sh --cached     # fast rebuild while developing
   ./launch-showcase.sh             # run it (foreground)
   ./launch-showcase.sh --detach    # run detached
 
@@ -22,15 +32,23 @@ Before field use:
 EOF
 }
 
-if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-  usage
-  exit 0
-fi
-
-if [[ $# -gt 0 ]]; then
-  usage >&2
-  exit 2
-fi
+use_cache=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --help | -h)
+      usage
+      exit 0
+      ;;
+    --cached)
+      use_cache=1
+      shift
+      ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "ERROR: docker not found in PATH." >&2
@@ -108,7 +126,17 @@ mkdir -p \
 
 ensure_owned_writable "${host_models_dir}"
 
-docker build -t "${image_tag}" "${root_dir}"
+# Default is a full rebuild so the launched image always matches the working tree;
+# a cached layer silently shipping stale code to the field is the failure this avoids.
+if [[ "${use_cache}" -eq 1 ]]; then
+  echo "WARNING: --cached reuses Docker layers; do not use this for a field build." >&2
+  docker build -t "${image_tag}" "${root_dir}"
+  build_mode="cached"
+else
+  echo "Building ${image_tag} from scratch (--pull --no-cache); this takes several minutes."
+  docker build --pull --no-cache -t "${image_tag}" "${root_dir}"
+  build_mode="no-cache"
+fi
 
 rm -rf "${deploy_dir}"
 mkdir -p "${deploy_dir}"
@@ -137,6 +165,8 @@ EOF
   echo "built_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "git_commit=$(git -C "${root_dir}" rev-parse --short HEAD)"
   echo "image_tag=${image_tag}"
+  echo "build_mode=${build_mode}"
+  echo "image_id=$(docker image inspect --format '{{.Id}}' "${image_tag}")"
   echo "data_dir=${data_dir}"
   echo "host_models_dir=${host_models_dir}"
   echo "runtime_uid=${runtime_uid}"

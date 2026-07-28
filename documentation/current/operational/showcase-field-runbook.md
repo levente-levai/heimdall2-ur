@@ -17,7 +17,12 @@
    `build-showcase.sh` and `launch-showcase.sh` refuse to continue if these paths contain root-owned cache files, because the container runs as the generated host UID/GID.
 5. Put `yolo11n.pt` at the path mapped to `HEIMDALL_SHOWCASE_YOLO_MODEL` inside the container, normally `/models/yolo11n.pt`.
 6. Pre-warm or stage FastALPR's ONNX/cache files under the mounted model directory. The container sets `HOME=/models`, so default FastALPR caches should be under `/models/.cache/open-image-models` and `/models/.cache/fast-plate-ocr`.
-7. Run `./build-showcase.sh` before field work; arm64 torch/Ultralytics installs can be slow.
+7. Run `./build-showcase.sh` before field work. It rebuilds the image **from scratch** (`--pull --no-cache`)
+   so the launched container always matches the working tree; expect several minutes on arm64
+   (torch/Ultralytics). Use `./build-showcase.sh --cached` **only** for local iteration — never for a field
+   build, since the image bakes in `src/` and a reused layer can ship stale code while the log prints
+   `CACHED`. Check `.deployment/build-info.txt` (`build_mode`, `git_commit`, `image_id`) to confirm what
+   you are about to launch.
 
 Existing fixed-name `/data/experiments/experiment.json` files from older builds are now stale/orphaned. New saves are append-only files named `<slug>__experiment__<saved-at>.json`.
 
