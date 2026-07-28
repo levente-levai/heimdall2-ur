@@ -4,7 +4,7 @@
 Three independent methods, because any one of them can miss:
   1. ARP sweep      -- ping every host, then match MAC OUIs against known vendors.
   2. ONVIF WS-Discovery -- multicast probe; most IP cameras answer.
-  3. Hikvision SADP -- passive listen on UDP 37020 (cameras broadcast periodically).
+  3. Hikvision SADP -- active probe/listen on UDP 37020.
 
 Then TCP-probes the usual camera ports (80 / 554 / 8000) to confirm.
 
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_sweep:
         print("[1] ARP sweep ...")
     print("[2] ONVIF WS-Discovery ...")
-    print(f"[3] Hikvision SADP -- listening {args.sadp_wait:.0f}s ...")
+    print(f"[3] Hikvision SADP -- probing/listening {args.sadp_wait:.0f}s ...")
 
     cameras = discover_cameras(subnet=subnet, sadp_wait=args.sadp_wait, skip_sweep=args.skip_sweep)
     print("\n".join(format_report(cameras).splitlines()[1:]))

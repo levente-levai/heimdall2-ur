@@ -11,6 +11,7 @@ import re
 import socket
 import struct
 import subprocess
+import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -39,6 +40,8 @@ VENDOR_OUIS = {
     "3c:ef:8c": "Dahua",
 }
 CAMERA_PORTS = (80, 554, 8000)
+SADP_PORT = 37020
+SADP_MULTICAST_ADDR = "239.255.255.250"
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,24 +169,43 @@ def onvif_discover(timeout: float = 4.0) -> set[str]:
     return found
 
 
-def sadp_listen(seconds: float) -> dict[str, dict[str, str]]:
-    """Passively listen for Hikvision SADP broadcasts on UDP 37020."""
+def sadp_listen(seconds: float, *, cidr: str | None = None) -> dict[str, dict[str, str]]:
+    """Actively probe and listen for Hikvision SADP replies on UDP 37020."""
 
     results: dict[str, dict[str, str]] = {}
+    probe = _sadp_probe()
+    destinations = _sadp_destinations(cidr)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4)
         try:
-            sock.bind(("", 37020))
-            mreq = struct.pack("4sl", socket.inet_aton("239.255.255.250"), socket.INADDR_ANY)
+            sock.bind(("", SADP_PORT))
+            mreq = struct.pack("4sl", socket.inet_aton(SADP_MULTICAST_ADDR), socket.INADDR_ANY)
             sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
         except OSError:
             return results
-        sock.settimeout(seconds)
-        while True:
+        deadline = time.monotonic() + max(seconds, 0.0)
+        next_probe_at = time.monotonic()
+        probe_count = 3 if seconds > 0 else 1
+        probes_left = probe_count
+        probe_interval = seconds / (probe_count - 1) if probe_count > 1 else 0.0
+        while probes_left > 0 or time.monotonic() < deadline:
+            now = time.monotonic()
+            if probes_left > 0 and now >= next_probe_at:
+                for destination in destinations:
+                    try:
+                        sock.sendto(probe, destination)
+                    except OSError:
+                        continue
+                probes_left -= 1
+                next_probe_at = now + probe_interval
+            timeout = _sadp_recv_timeout(deadline=deadline, next_probe_at=next_probe_at, probes_left=probes_left)
+            sock.settimeout(timeout)
             try:
                 data, addr = sock.recvfrom(65535)
             except (TimeoutError, OSError):
-                break
+                continue
             text = data.decode("utf-8", "ignore")
             info = {
                 key: (re.search(rf"<{key}>(.*?)</{key}>", text) or [None, ""])[1]
@@ -215,7 +237,7 @@ def discover_cameras(
         alive=alive,
         arp=arp_table(),
         onvif=onvif_discover(timeout=onvif_timeout),
-        sadp=sadp_listen(sadp_wait),
+        sadp=sadp_listen(sadp_wait, cidr=cidr),
         port_probe=port_open,
     )
 
@@ -308,9 +330,34 @@ def _activated_value(raw: str | None) -> bool | None:
     return raw.lower() == "true"
 
 
+def _sadp_probe() -> bytes:
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        f"<Probe><Uuid>{uuid.uuid4()}</Uuid><Types>inquiry</Types></Probe>"
+    ).encode()
+
+
+def _sadp_destinations(cidr: str | None) -> tuple[tuple[str, int], ...]:
+    addresses = [SADP_MULTICAST_ADDR, "255.255.255.255"]
+    if cidr:
+        try:
+            addresses.append(str(ipaddress.ip_network(cidr, strict=False).broadcast_address))
+        except ValueError:
+            pass
+    deduped = list(dict.fromkeys(addresses))
+    return tuple((address, SADP_PORT) for address in deduped)
+
+
+def _sadp_recv_timeout(*, deadline: float, next_probe_at: float, probes_left: int) -> float:
+    now = time.monotonic()
+    next_wait = max(next_probe_at - now, 0.0) if probes_left else max(deadline - now, 0.0)
+    deadline_wait = max(deadline - now, 0.0)
+    wait = min(next_wait, deadline_wait) if probes_left else deadline_wait
+    return min(max(wait, 0.01), 0.25)
+
+
 def _ip_sort_key(value: str) -> tuple[int, ...]:
     try:
         return tuple(int(part) for part in value.split("."))
     except ValueError:
         return (999, 999, 999, 999)
-
