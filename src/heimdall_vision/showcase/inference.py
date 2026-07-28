@@ -7,6 +7,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -32,6 +33,7 @@ class InferenceOptions:
     plate_confidence: float = 0.25
     device: str = "cpu"
     max_long_side: int = 1280
+    fastalpr_options: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -116,6 +118,7 @@ class CameraInferenceService:
             self._plate_reader = FastAlprPlateReader(
                 confidence_threshold=self.options.plate_confidence,
                 device=self.options.device,
+                options=self.options.fastalpr_options,
             )
         return self._plate_reader
 

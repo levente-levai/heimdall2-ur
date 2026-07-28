@@ -31,6 +31,7 @@ def test_server_exposes_camera_config_and_selection(tmp_path: Path) -> None:
         "data_dir": str(tmp_path),
         "poll_ms": 1234,
         "infer_stream": "sub",
+        "models_dir": "/models",
     }
     assert client.get("/api/cameras").json()[0]["host"] == "192.168.50.41"
 

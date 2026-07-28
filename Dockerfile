@@ -1,0 +1,24 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HEIMDALL_SHOWCASE_PORT=8000 \
+    HEIMDALL_SHOWCASE_MODELS_DIR=/models \
+    TORCH_HOME=/models/torch \
+    YOLO_CONFIG_DIR=/models/ultralytics \
+    XDG_CACHE_HOME=/models/cache
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+
+RUN python -m pip install --no-cache-dir --upgrade pip \
+    && python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu ".[ml,showcase]"
+
+CMD ["heimdall-showcase"]
+

@@ -56,7 +56,11 @@ def create_app(
         password=resolved_config.camera_password,
     )
     app.state.inference_service = inference_service or CameraInferenceService(
-        options=InferenceOptions(yolo_model=resolved_config.yolo_model, device="cpu")
+        options=InferenceOptions(
+            yolo_model=resolved_config.yolo_model,
+            device="cpu",
+            fastalpr_options=resolved_config.fastalpr_options,
+        )
     )
     app.state.recording_manager = recording_manager or RecordingManager()
 
@@ -70,6 +74,7 @@ def create_app(
             "data_dir": str(resolved_config.data_dir),
             "poll_ms": resolved_config.poll_ms,
             "infer_stream": resolved_config.infer_stream,
+            "models_dir": str(resolved_config.models_dir),
         }
 
     @app.get("/api/cameras")

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -31,6 +33,8 @@ class ShowcaseConfig:
     infer_stream: str = "sub"
     poll_ms: int = 1500
     yolo_model: str = "yolo11n.pt"
+    models_dir: Path = Path("/models")
+    fastalpr_options: dict[str, Any] = field(default_factory=dict)
     plate_hash_salt: str = ""
 
     @classmethod
@@ -46,6 +50,8 @@ class ShowcaseConfig:
             infer_stream=_stream_env(values.get("HEIMDALL_SHOWCASE_INFER_STREAM", "sub")),
             poll_ms=_int_env(values, "HEIMDALL_SHOWCASE_POLL_MS", 1500),
             yolo_model=values.get("HEIMDALL_SHOWCASE_YOLO_MODEL", "yolo11n.pt"),
+            models_dir=Path(values.get("HEIMDALL_SHOWCASE_MODELS_DIR", "/models")),
+            fastalpr_options=_json_env(values.get("HEIMDALL_SHOWCASE_FASTALPR_OPTIONS_JSON", "{}")),
             plate_hash_salt=values.get("HEIMDALL_PLATE_HASH_SALT", ""),
         )
 
@@ -191,3 +197,11 @@ def _int_env(values: Mapping[str, str], name: str, default: int) -> int:
         return int(raw)
     except ValueError:
         return default
+
+
+def _json_env(raw: str) -> dict[str, Any]:
+    try:
+        parsed = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
