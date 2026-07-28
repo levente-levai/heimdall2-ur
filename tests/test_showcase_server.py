@@ -43,6 +43,20 @@ def test_server_exposes_camera_config_and_selection(tmp_path: Path) -> None:
     assert [record["host"] for record in response.json()] == ["192.168.50.42", "192.168.50.43"]
 
 
+def test_ui_contains_hungarian_contract_elements(tmp_path: Path) -> None:
+    client = TestClient(create_app(config=ShowcaseConfig(data_dir=tmp_path), camera_client=_SnapshotClient()))
+
+    html = client.get("/").text
+
+    assert 'id="save"' in html
+    assert 'id="record-both"' in html
+    assert 'data-cam="camera-1"' in html
+    assert 'data-cam="camera-2"' in html
+    assert "Mindkét kamera felvétele" in html
+    assert "Magasság (z)" in html
+    assert "Jelölések" in html
+
+
 def test_raw_frame_fetches_isapi_snapshot(tmp_path: Path) -> None:
     snapshot_client = _SnapshotClient()
     config = ShowcaseConfig(data_dir=tmp_path, cam1_host="192.168.50.41")
