@@ -9,7 +9,12 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from heimdall_vision.showcase.recording import CaptureRecord, format_utc_timestamp, slugify_experiment_name
+from heimdall_vision.showcase.recording import (
+    CaptureRecord,
+    format_pair_id,
+    format_utc_timestamp,
+    slugify_experiment_name,
+)
 
 SCHEMA = "heimdall.showcase.experiment/v1"
 CAMERA_IDS = ("camera-1", "camera-2")
@@ -55,16 +60,18 @@ def write_experiment_metadata(
     recording_history: Mapping[str, Iterable[CaptureRecord]],
     saved_at: datetime | None = None,
 ) -> Path:
-    """Validate and write ``experiment.json`` into the selected directory."""
+    """Validate and write one append-only experiment metadata file."""
 
     experiment_dir = Path(request.experiment_dir) if request.experiment_dir else default_dir
     experiment_dir.mkdir(parents=True, exist_ok=True)
-    path = experiment_dir / "experiment.json"
+    saved_at_value = saved_at or datetime.now(UTC)
+    name_slug = slugify_experiment_name(request.experiment.name)
+    path = experiment_dir / f"{name_slug}__experiment__{format_pair_id(saved_at_value)}.json"
     document = build_experiment_document(
         request,
         camera_hosts=camera_hosts,
         recording_history=recording_history,
-        saved_at=saved_at,
+        saved_at=saved_at_value,
     )
     path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
@@ -117,4 +124,3 @@ def _camera_document(
         "remark": metadata.remark,
         "recordings": [record.to_metadata_record() for record in recordings],
     }
-

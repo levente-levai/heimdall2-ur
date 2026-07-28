@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -49,6 +49,7 @@ def test_write_experiment_metadata_includes_recording_history_and_unicode_slug(t
     )
     document = json.loads(path.read_text(encoding="utf-8"))
 
+    assert path.name == "kavezo_kapu_proba__experiment__2026-07-11T073210123Z.json"
     assert document["schema"] == "heimdall.showcase.experiment/v1"
     assert document["saved_at"] == "2026-07-11T07:32:10.123Z"
     assert document["experiment"]["name_slug"] == "kavezo_kapu_proba"
@@ -61,6 +62,38 @@ def test_write_experiment_metadata_includes_recording_history_and_unicode_slug(t
     assert document["cameras"]["camera-1"]["recordings"][1]["pair_id"] != first_pair_id
     assert document["cameras"]["camera-1"]["recordings"][1]["status"] == "failed"
     assert "secret" not in path.read_text(encoding="utf-8")
+
+
+def test_write_experiment_metadata_is_append_only_for_repeated_saves(tmp_path: Path) -> None:
+    request = ExperimentMetadataRequest(
+        experiment_dir=str(tmp_path),
+        experiment={"name": "Office Lot", "datetime": "2026-07-11T09:00", "description": ""},
+    )
+    first_saved_at = datetime(2026, 7, 28, 19, 50, 48, 661000, tzinfo=UTC)
+    second_saved_at = first_saved_at + timedelta(milliseconds=1)
+
+    first_path = write_experiment_metadata(
+        request,
+        default_dir=tmp_path / "unused",
+        camera_hosts={},
+        recording_history={},
+        saved_at=first_saved_at,
+    )
+    second_path = write_experiment_metadata(
+        request,
+        default_dir=tmp_path / "unused",
+        camera_hosts={},
+        recording_history={},
+        saved_at=second_saved_at,
+    )
+
+    assert first_path.name == "office_lot__experiment__2026-07-28T195048661Z.json"
+    assert second_path.name == "office_lot__experiment__2026-07-28T195048662Z.json"
+    assert first_path.exists()
+    assert second_path.exists()
+    assert first_path != second_path
+    assert json.loads(first_path.read_text(encoding="utf-8"))["saved_at"] == "2026-07-28T19:50:48.661Z"
+    assert json.loads(second_path.read_text(encoding="utf-8"))["saved_at"] == "2026-07-28T19:50:48.662Z"
 
 
 def test_experiment_endpoint_writes_metadata_with_empty_recordings(tmp_path: Path) -> None:
@@ -99,4 +132,3 @@ def _capture(
         stopped_at=datetime(2026, 7, 11, 9, 7, 41, 203000, tzinfo=UTC),
         status=status,  # type: ignore[arg-type]
     )
-
