@@ -4,9 +4,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HEIMDALL_SHOWCASE_PORT=8000 \
     HEIMDALL_SHOWCASE_MODELS_DIR=/models \
+    HOME=/models \
     TORCH_HOME=/models/torch \
     YOLO_CONFIG_DIR=/models/ultralytics \
-    XDG_CACHE_HOME=/models/cache
+    XDG_CACHE_HOME=/models/.cache
 
 WORKDIR /app
 
@@ -20,5 +21,6 @@ COPY src ./src
 RUN python -m pip install --no-cache-dir --upgrade pip \
     && python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu ".[ml,showcase]"
 
-CMD ["heimdall-showcase"]
+COPY scripts ./scripts
 
+CMD ["heimdall-showcase"]

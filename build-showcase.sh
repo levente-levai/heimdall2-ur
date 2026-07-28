@@ -53,7 +53,12 @@ set +a
 data_dir="${HEIMDALL_SHOWCASE_DATA_DIR:-/data/experiments}"
 host_models_dir="${HEIMDALL_SHOWCASE_HOST_MODELS_DIR:-/data/heimdall-models}"
 
-mkdir -p "${data_dir}" "${host_models_dir}"
+mkdir -p \
+  "${data_dir}" \
+  "${host_models_dir}/.cache/fast-plate-ocr" \
+  "${host_models_dir}/.cache/open-image-models" \
+  "${host_models_dir}/torch" \
+  "${host_models_dir}/ultralytics"
 
 docker build -t "${image_tag}" "${root_dir}"
 
@@ -69,10 +74,11 @@ services:
     env_file:
       - showcase.env
     environment:
+      HOME: /models
       HEIMDALL_SHOWCASE_MODELS_DIR: /models
       TORCH_HOME: /models/torch
       YOLO_CONFIG_DIR: /models/ultralytics
-      XDG_CACHE_HOME: /models/cache
+      XDG_CACHE_HOME: /models/.cache
     volumes:
       - ${data_dir}:${data_dir}
       - ${host_models_dir}:/models
@@ -88,4 +94,3 @@ EOF
 
 echo "Built ${image_tag} and staged ${deploy_dir}/"
 echo "Now run ./launch-showcase.sh"
-

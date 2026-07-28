@@ -56,7 +56,12 @@ port="${HEIMDALL_SHOWCASE_PORT:-8000}"
 data_dir="${HEIMDALL_SHOWCASE_DATA_DIR:-/data/experiments}"
 host_models_dir="${HEIMDALL_SHOWCASE_HOST_MODELS_DIR:-/data/heimdall-models}"
 
-mkdir -p "${data_dir}" "${host_models_dir}"
+mkdir -p \
+  "${data_dir}" \
+  "${host_models_dir}/.cache/fast-plate-ocr" \
+  "${host_models_dir}/.cache/open-image-models" \
+  "${host_models_dir}/torch" \
+  "${host_models_dir}/ultralytics"
 
 args=(compose -f "${compose_file}" up)
 if [[ "${detach}" -eq 1 ]]; then
@@ -70,4 +75,3 @@ if [[ -z "${host_ip}" ]]; then
   host_ip="localhost"
 fi
 echo "UI: http://${host_ip}:${port}/"
-
