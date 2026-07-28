@@ -50,7 +50,10 @@ annotate, show it"** on a poll — not real-time video. Design around that; do n
 - M1. **Two camera panels** in one HTML page, each auto-refreshing its image.
 - M2. **Overlay on/off** per camera — off = raw snapshot, on = vehicle boxes + plate reads.
 - M3. **Record on/off** per camera — writes that camera's RTSP stream to a file; independent of preview.
-  A **"record both / stop both"** button toggles **both** cameras' record checkboxes at once (synced starts).
+  A **"record both / stop both"** button starts/stops **both** cameras at once. **Maximising stream
+  synchronisation is a primary objective** — the two captures must start as simultaneously as possible and
+  the real per-camera start times are recorded to millisecond precision (§4.1).
+  **Save** writes the resulting filenames into `experiment.json`, so paired files are known **explicitly**.
 - M4. **Experiment metadata** editable in the UI, written to JSON on **Save** (schema §7): experiment
   **name**, per-camera `position (x,y,z in metres)` + `direction (alpha,beta in degrees)` + `remark`, common `datetime`
   (+ a **"now"** button) and `description`. `description` and each `remark` are **multiline**. The
@@ -123,10 +126,32 @@ never written to disk un-hashed (recordings are raw RTSP; overlays are display-o
   entire recording is lost**. Measured on a SIGKILL 15 s into a realtime 720p capture: `+faststart` →
   2.36 MB on disk, **unreadable**; `+frag_keyframe+empty_moov` → recovered; `.mkv` → recovered. Field
   footage is unrepeatable, so use the fragmented form (or matroska).
-- Output path: `<experiment-dir>/<name_slug>__<camera-id>__<start-ts>.mp4`, where `<start-ts>` is the
-  **recording-start** time in UTC ISO-8601 with `:` removed (`strftime('%Y-%m-%dT%H%M%SZ')`, e.g.
-  `2026-07-11T090012Z`). The start timestamp is embedded **so the two cameras' files can be paired and
-  synced** — a "record both" start gives both files the same reference time.
+- Output path: `<experiment-dir>/<name_slug>__<camera-id>__<start-ts>.mp4`, where `<start-ts>` is UTC
+  ISO-8601 with `:` and `.` removed, **including milliseconds**:
+  `strftime('%Y-%m-%dT%H%M%S') + f'{ms:03d}' + 'Z'` → e.g. `2026-07-11T090012482Z`. Milliseconds also
+  keep a rapid stop/restart within the same second from colliding.
+
+### 4.1 Stream synchronisation — a primary objective
+
+The two recordings must line up as closely as possible so the footage is usable for cross-camera work.
+Three separate mechanisms, in order of importance:
+
+1. **Start both captures as simultaneously as possible.** `POST /api/recording` (record-both) must
+   **spawn both ffmpeg processes concurrently** — e.g. start both threads/subprocesses and only then
+   wait — never open one RTSP session, wait for it, then open the second. Sequential start is the single
+   largest avoidable offset.
+2. **Record the *actual* per-camera start time to millisecond precision** (§5). A record-both start
+   assigns one shared **`pair_id`** (used in both filenames), but each camera additionally stores its
+   **own measured `started_at`**. This is deliberate: a single nominal timestamp on both files would
+   *hide* the residual offset — storing the real per-camera times means the true delta is **known and
+   correctable in post**. Never fabricate identical `started_at` values.
+3. **Keep the camera clocks NTP-synced** (both cameras to the same source). With synced clocks, the RTSP
+   RTCP sender reports carry usable wall-clock references, which is what makes genuine frame-accurate
+   alignment possible later. Worth setting once in the camera web UI.
+
+- **Explicit pairing does not rely on the timestamp.** Which files belong together is recorded
+  **explicitly** in `experiment.json` (§5) — the shared `pair_id` plus each camera's `recordings[]`
+  entry. The filename timestamp is a convenience for sorting/grouping on disk, not the source of truth.
 - Recording is **independent** of preview/inference (different stream, no decode). Track state per camera; reflect it in `/api/recording` and the UI (red indicator).
 
 ---
@@ -151,9 +176,16 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
       "position_m":    [0.0, 0.0, 2.7],
       "direction_deg": { "alpha": 90, "beta": -20 },
       "remark": "gate cam, facing the ramp entrance",
-      "recording_file": "office_lot_gate_camera_trial__camera-1__2026-07-11T090012Z.mp4"
+      "recordings": [
+        {
+          "file": "office_lot_gate_camera_trial__camera-1__2026-07-11T090012482Z.mp4",
+          "pair_id": "2026-07-11T090012482Z",
+          "started_at": "2026-07-11T09:00:12.482Z",
+          "stopped_at": "2026-07-11T09:07:41.203Z"
+        }
+      ]
     },
-    "camera-2": { "...": "same shape" }
+    "camera-2": { "...": "same shape; same pair_id, its own measured started_at" }
   }
 }
 ```
@@ -163,7 +195,15 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
 - `direction_deg` — in **degrees** (user-facing and stored). `alpha` = azimuth in the x,y plane,
   `[0, 360)`. `beta` = elevation from horizontal, `[-90, 90]`, **negative = tilted down**. The UI shows
   **`°`** after each field.
-- **No credentials in the file** (`source_host` only). `recording_file` present only if that camera was recorded.
+- **No credentials in the file** (`source_host` only).
+- **`recordings[]` is how paired files are identified — this is the whole point.** The server tracks every
+  capture made during the session; **Save writes the actual filenames into the metadata**, so which two
+  files belong together is recorded *explicitly* rather than inferred from filenames. Entries sharing a
+  **`pair_id`** were started by one record-both action. A list (not a single field) because a session
+  routinely contains several start/stop cycles. Omit/leave empty if that camera never recorded.
+- `started_at` / `stopped_at` are the **measured** UTC times for that camera, **millisecond precision**.
+  Both cameras of a pair share `pair_id` but keep their **own** `started_at` — the residual offset is
+  data we want, not something to paper over (§4.1).
 - `description` and each camera `remark` are **multiline** free text (JSON strings may contain `\n`).
 - *(Future: `(position, alpha, beta)` ≈ Spike-3 camera extrinsics; a converter is out of scope here.)*
 
