@@ -15,6 +15,7 @@ import subprocess
 import threading
 import time
 import uuid
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -44,6 +45,7 @@ VENDOR_OUIS = {
 CAMERA_PORTS = (80, 554, 8000)
 SADP_PORT = 37020
 SADP_MULTICAST_ADDR = "239.255.255.250"
+SADP_FIELDS = ("IPv4Address", "MAC", "DeviceDescription", "Activated", "DHCP", "SoftwareVersion", "DeviceSN")
 LOGGER = logging.getLogger(__name__)
 _SADP_DISCOVERY_LOCK = threading.Lock()
 
@@ -211,13 +213,9 @@ def _sadp_listen_unlocked(seconds: float, *, cidr: str | None = None) -> dict[st
                 data, addr = sock.recvfrom(65535)
             except (TimeoutError, OSError):
                 continue
-            text = data.decode("utf-8", "ignore")
-            info = {
-                key: (re.search(rf"<{key}>(.*?)</{key}>", text) or [None, ""])[1]
-                for key in ("IPv4Address", "MAC", "DeviceDescription", "Activated", "SoftwareVersion", "DeviceSN")
-            }
-            ip = info.get("IPv4Address") or addr[0]
-            results[ip] = {key: value for key, value in info.items() if value}
+            info = _parse_sadp_message(data)
+            ip = _sadp_result_key(info, addr[0])
+            results[ip] = {**results.get(ip, {}), **info}
     return results
 
 
@@ -394,6 +392,42 @@ def _open_sadp_socket() -> socket.socket | None:
         LOGGER.warning("could not configure SADP UDP socket; SADP discovery disabled: %s", exc)
         sock.close()
         return None
+
+
+def _parse_sadp_message(data: bytes) -> dict[str, str]:
+    try:
+        root = ET.fromstring(data.decode("utf-8", "ignore"))
+    except ET.ParseError:
+        return {}
+    info: dict[str, str] = {}
+    for element in root.iter():
+        key = _xml_local_name(element.tag)
+        if key not in SADP_FIELDS or element.text is None:
+            continue
+        value = element.text.strip()
+        if value:
+            info[key] = value
+    return info
+
+
+def _sadp_result_key(info: dict[str, str], source_host: str) -> str:
+    if _valid_ipv4(source_host):
+        return source_host
+    declared_host = info.get("IPv4Address", "")
+    if _valid_ipv4(declared_host):
+        return declared_host
+    return source_host
+
+
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _valid_ipv4(value: str) -> bool:
+    try:
+        return ipaddress.ip_address(value).version == 4
+    except ValueError:
+        return False
 
 
 def _sadp_recv_timeout(*, deadline: float, next_probe_at: float, probes_left: int) -> float:
