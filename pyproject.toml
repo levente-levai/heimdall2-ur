@@ -24,6 +24,10 @@ dev = [
   "mypy>=1.13,<2",
   "pytest>=8,<9",
   "ruff>=0.8,<1",
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "requests>=2.32,<3",
+  "httpx>=0.27,<1",
   "types-PyYAML>=6,<7"
 ]
 ml = [
@@ -34,13 +38,22 @@ ml = [
 ocr-alt = [
   "paddleocr>=2.8,<4"
 ]
+showcase = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "requests>=2.32,<3"
+]
 
 [project.scripts]
 heimdall-vision = "heimdall_vision.cli:main"
 heimdall-calibrate = "heimdall_vision.calibration_cli:main"
+heimdall-showcase = "heimdall_vision.showcase.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+heimdall_vision = ["showcase/ui.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,108 @@
+"""FastAPI app for the Heimdall showcase server."""
+
+from __future__ import annotations
+
+from importlib import resources
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
+
+from heimdall_vision.showcase.cameras import CameraRegistry, HikvisionCameraClient, ShowcaseConfig, placeholder_jpeg
+
+
+class CameraSelectionRequest(BaseModel):
+    """Request body for selecting hosts into the two camera slots."""
+
+    camera_1_host: str = ""
+    camera_2_host: str = ""
+
+
+def create_app(
+    *,
+    config: ShowcaseConfig | None = None,
+    registry: CameraRegistry | None = None,
+    camera_client: HikvisionCameraClient | None = None,
+) -> FastAPI:
+    """Create the showcase FastAPI application."""
+
+    resolved_config = config or ShowcaseConfig.from_env()
+    app = FastAPI(title="Heimdall Showcase", version="0.1.0")
+    app.state.config = resolved_config
+    app.state.registry = registry or CameraRegistry(resolved_config)
+    app.state.camera_client = camera_client or HikvisionCameraClient(
+        user=resolved_config.camera_user,
+        password=resolved_config.camera_password,
+    )
+
+    @app.get("/", response_class=HTMLResponse)
+    def root() -> str:
+        return _read_ui_html()
+
+    @app.get("/api/config")
+    def api_config() -> dict[str, object]:
+        return {
+            "data_dir": str(resolved_config.data_dir),
+            "poll_ms": resolved_config.poll_ms,
+            "infer_stream": resolved_config.infer_stream,
+        }
+
+    @app.get("/api/cameras")
+    def cameras() -> list[dict[str, object]]:
+        return app.state.registry.records()
+
+    @app.get("/api/discover")
+    def discover() -> list[dict[str, object]]:
+        return app.state.registry.discover()
+
+    @app.post("/api/cameras/select")
+    def select_cameras(request: CameraSelectionRequest) -> list[dict[str, object]]:
+        return app.state.registry.select(
+            camera_1_host=request.camera_1_host,
+            camera_2_host=request.camera_2_host,
+        )
+
+    @app.get("/api/cameras/{camera_id}/frame")
+    def camera_frame(
+        camera_id: str,
+        annotate: Annotated[int, Query(ge=0, le=1)] = 0,
+        stream: str = "sub",
+    ) -> Response:
+        del annotate
+        try:
+            host = app.state.registry.host_for(camera_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"unknown camera id: {camera_id}") from exc
+        try:
+            content = app.state.camera_client.fetch_snapshot(host, stream)
+        except Exception as exc:
+            content = placeholder_jpeg(f"{camera_id}: {exc}")
+        return _jpeg_response(content)
+
+    return app
+
+
+app = create_app()
+
+
+def main() -> None:
+    """Run the showcase server under uvicorn."""
+
+    import uvicorn
+
+    config = ShowcaseConfig.from_env()
+    uvicorn.run("heimdall_vision.showcase.server:app", host="0.0.0.0", port=config.port)
+
+
+def _jpeg_response(content: bytes) -> Response:
+    return Response(
+        content=content,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
+
+
+def _read_ui_html() -> str:
+    return resources.files("heimdall_vision.showcase").joinpath("ui.html").read_text(encoding="utf-8")
+
