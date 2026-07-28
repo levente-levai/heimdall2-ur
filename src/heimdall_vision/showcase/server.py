@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 from importlib import resources
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
-from heimdall_vision.showcase.cameras import CameraRegistry, HikvisionCameraClient, ShowcaseConfig, placeholder_jpeg
+from heimdall_vision.showcase.cameras import (
+    CAMERA_IDS,
+    CameraRegistry,
+    HikvisionCameraClient,
+    ShowcaseConfig,
+    placeholder_jpeg,
+)
 from heimdall_vision.showcase.inference import CameraInferenceService, InferenceOptions
+from heimdall_vision.showcase.recording import RecordingManager, RecordingStart
 
 
 class CameraSelectionRequest(BaseModel):
@@ -20,12 +28,21 @@ class CameraSelectionRequest(BaseModel):
     camera_2_host: str = ""
 
 
+class RecordingRequest(BaseModel):
+    """Request body for starting/stopping recordings."""
+
+    enabled: bool
+    experiment_dir: str | None = None
+    experiment_name: str | None = None
+
+
 def create_app(
     *,
     config: ShowcaseConfig | None = None,
     registry: CameraRegistry | None = None,
     camera_client: HikvisionCameraClient | None = None,
     inference_service: CameraInferenceService | None = None,
+    recording_manager: RecordingManager | None = None,
 ) -> FastAPI:
     """Create the showcase FastAPI application."""
 
@@ -40,6 +57,7 @@ def create_app(
     app.state.inference_service = inference_service or CameraInferenceService(
         options=InferenceOptions(yolo_model=resolved_config.yolo_model, device="cpu")
     )
+    app.state.recording_manager = recording_manager or RecordingManager()
 
     @app.get("/", response_class=HTMLResponse)
     def root() -> str:
@@ -67,6 +85,27 @@ def create_app(
             camera_1_host=request.camera_1_host,
             camera_2_host=request.camera_2_host,
         )
+
+    @app.get("/api/recording")
+    def recording_status() -> dict[str, dict[str, object]]:
+        return app.state.recording_manager.status()
+
+    @app.post("/api/cameras/{camera_id}/recording")
+    def set_camera_recording(camera_id: str, request: RecordingRequest) -> dict[str, dict[str, object]]:
+        if camera_id not in CAMERA_IDS:
+            raise HTTPException(status_code=404, detail=f"unknown camera id: {camera_id}")
+        if not request.enabled:
+            app.state.recording_manager.stop(camera_id)
+            return app.state.recording_manager.status()
+        app.state.recording_manager.start(_recording_start(app, camera_id, request))
+        return app.state.recording_manager.status()
+
+    @app.post("/api/recording")
+    def set_all_recording(request: RecordingRequest) -> dict[str, dict[str, object]]:
+        if not request.enabled:
+            return app.state.recording_manager.stop_many(CAMERA_IDS)
+        starts = [_recording_start(app, camera_id, request) for camera_id in CAMERA_IDS]
+        return app.state.recording_manager.start_many(starts)
 
     @app.get("/api/cameras/{camera_id}/frame")
     def camera_frame(
@@ -114,3 +153,20 @@ def _jpeg_response(content: bytes) -> Response:
 
 def _read_ui_html() -> str:
     return resources.files("heimdall_vision.showcase").joinpath("ui.html").read_text(encoding="utf-8")
+
+
+def _recording_start(app: FastAPI, camera_id: str, request: RecordingRequest) -> RecordingStart:
+    try:
+        host = app.state.registry.host_for(camera_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"unknown camera id: {camera_id}") from exc
+    if not host:
+        raise HTTPException(status_code=400, detail=f"{camera_id} has no selected host")
+    experiment_dir = request.experiment_dir or str(app.state.config.data_dir)
+    experiment_name = request.experiment_name or "experiment"
+    return RecordingStart(
+        camera_id=camera_id,
+        rtsp_url=app.state.camera_client.rtsp_url(host, "main"),
+        experiment_dir=Path(experiment_dir),
+        experiment_name=experiment_name,
+    )
