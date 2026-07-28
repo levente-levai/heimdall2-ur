@@ -18,6 +18,7 @@ from heimdall_vision.showcase.cameras import (
     placeholder_jpeg,
 )
 from heimdall_vision.showcase.inference import CameraInferenceService, InferenceOptions
+from heimdall_vision.showcase.metadata import ExperimentMetadataRequest, write_experiment_metadata
 from heimdall_vision.showcase.recording import RecordingManager, RecordingStart
 
 
@@ -107,6 +108,16 @@ def create_app(
         starts = [_recording_start(app, camera_id, request) for camera_id in CAMERA_IDS]
         return app.state.recording_manager.start_many(starts)
 
+    @app.post("/api/experiment")
+    def save_experiment(request: ExperimentMetadataRequest) -> dict[str, str]:
+        path = write_experiment_metadata(
+            request,
+            default_dir=app.state.config.data_dir,
+            camera_hosts=_camera_hosts(app),
+            recording_history=app.state.recording_manager.all_history(),
+        )
+        return {"path": str(path)}
+
     @app.get("/api/cameras/{camera_id}/frame")
     def camera_frame(
         camera_id: str,
@@ -153,6 +164,10 @@ def _jpeg_response(content: bytes) -> Response:
 
 def _read_ui_html() -> str:
     return resources.files("heimdall_vision.showcase").joinpath("ui.html").read_text(encoding="utf-8")
+
+
+def _camera_hosts(app: FastAPI) -> dict[str, str]:
+    return {str(record["id"]): str(record.get("host") or "") for record in app.state.registry.records()}
 
 
 def _recording_start(app: FastAPI, camera_id: str, request: RecordingRequest) -> RecordingStart:

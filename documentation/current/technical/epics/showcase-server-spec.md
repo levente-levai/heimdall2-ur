@@ -211,7 +211,8 @@ Written to `<experiment-dir>/experiment.json` on **Save**. Human-entered ballpar
   capture made during the session; **Save writes the actual filenames into the metadata**, so which two
   files belong together is recorded *explicitly* rather than inferred from filenames. Entries sharing a
   **`pair_id`** were started by one record-both action. A list (not a single field) because a session
-  routinely contains several start/stop cycles. Omit/leave empty if that camera never recorded.
+  routinely contains several start/stop cycles. A `pair_id` that appears for only one camera means a
+  deliberate solo capture, not a missing twin. Omit/leave empty if that camera never recorded.
 - `started_at` / `stopped_at` are the **measured** UTC times for that camera, **millisecond precision**.
   Both cameras of a pair share `pair_id` but keep their **own** `started_at` — the residual offset is
   data we want, not something to paper over (§4.1).
