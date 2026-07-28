@@ -4,7 +4,9 @@ import cv2
 import numpy as np
 from fastapi.testclient import TestClient
 
+from heimdall_vision.models import FakePlateReader, FakeVehicleDetector
 from heimdall_vision.showcase.cameras import CameraRegistry, ShowcaseConfig, placeholder_jpeg
+from heimdall_vision.showcase.inference import CameraInferenceService
 from heimdall_vision.showcase.server import create_app
 
 
@@ -65,6 +67,18 @@ def test_raw_frame_returns_placeholder_when_camera_is_unavailable(tmp_path: Path
     assert _decode_jpeg(response.content) is not None
 
 
+def test_annotated_frame_uses_inference_service(tmp_path: Path) -> None:
+    config = ShowcaseConfig(data_dir=tmp_path, cam1_host="192.168.50.41")
+    inference = CameraInferenceService(detector=FakeVehicleDetector(), plate_reader=FakePlateReader(text="ABC-123"))
+    client = TestClient(create_app(config=config, camera_client=_SnapshotClient(), inference_service=inference))
+
+    response = client.get("/api/cameras/camera-1/frame?annotate=1&stream=sub")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert _decode_jpeg(response.content) is not None
+
+
 def test_unknown_camera_returns_404(tmp_path: Path) -> None:
     client = TestClient(create_app(config=ShowcaseConfig(data_dir=tmp_path), registry=CameraRegistry(ShowcaseConfig())))
 
@@ -74,4 +88,3 @@ def test_unknown_camera_returns_404(tmp_path: Path) -> None:
 def _decode_jpeg(content: bytes) -> np.ndarray | None:
     data = np.frombuffer(content, dtype=np.uint8)
     return cv2.imdecode(data, cv2.IMREAD_COLOR)
-

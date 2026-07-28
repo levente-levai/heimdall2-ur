@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 from heimdall_vision.showcase.cameras import CameraRegistry, HikvisionCameraClient, ShowcaseConfig, placeholder_jpeg
+from heimdall_vision.showcase.inference import CameraInferenceService, InferenceOptions
 
 
 class CameraSelectionRequest(BaseModel):
@@ -24,6 +25,7 @@ def create_app(
     config: ShowcaseConfig | None = None,
     registry: CameraRegistry | None = None,
     camera_client: HikvisionCameraClient | None = None,
+    inference_service: CameraInferenceService | None = None,
 ) -> FastAPI:
     """Create the showcase FastAPI application."""
 
@@ -34,6 +36,9 @@ def create_app(
     app.state.camera_client = camera_client or HikvisionCameraClient(
         user=resolved_config.camera_user,
         password=resolved_config.camera_password,
+    )
+    app.state.inference_service = inference_service or CameraInferenceService(
+        options=InferenceOptions(yolo_model=resolved_config.yolo_model, device="cpu")
     )
 
     @app.get("/", response_class=HTMLResponse)
@@ -69,7 +74,6 @@ def create_app(
         annotate: Annotated[int, Query(ge=0, le=1)] = 0,
         stream: str = "sub",
     ) -> Response:
-        del annotate
         try:
             host = app.state.registry.host_for(camera_id)
         except KeyError as exc:
@@ -78,6 +82,11 @@ def create_app(
             content = app.state.camera_client.fetch_snapshot(host, stream)
         except Exception as exc:
             content = placeholder_jpeg(f"{camera_id}: {exc}")
+        if annotate:
+            try:
+                content = app.state.inference_service.annotate_jpeg(camera_id, content).jpeg
+            except Exception as exc:
+                content = placeholder_jpeg(f"{camera_id}: inference failed: {exc}")
         return _jpeg_response(content)
 
     return app
@@ -105,4 +114,3 @@ def _jpeg_response(content: bytes) -> Response:
 
 def _read_ui_html() -> str:
     return resources.files("heimdall_vision.showcase").joinpath("ui.html").read_text(encoding="utf-8")
-
