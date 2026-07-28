@@ -36,4 +36,5 @@ The scripts create the host experiment and model directories before Docker start
 
 - The app can be built and smoke-tested without real cameras.
 - Until the Hikvision cameras are reset/activated and visible on the LAN, `/api/discover` may return no candidates and preview panels will show placeholder frames.
+- Do not run `scripts/discover_cameras.py` while the showcase server is also discovering; they are separate processes and contend for Hikvision SADP UDP `37020`.
 - Set both camera clocks to the same NTP source in the camera web UI before collecting footage intended for cross-camera alignment.

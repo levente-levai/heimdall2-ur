@@ -7,6 +7,8 @@ Three independent methods, because any one of them can miss:
   3. Hikvision SADP -- active probe/listen on UDP 37020.
 
 Then TCP-probes the usual camera ports (80 / 554 / 8000) to confirm.
+Do not run this CLI while the showcase server is also discovering; both contend
+for Hikvision SADP UDP 37020 across process boundaries.
 
     python3 scripts/discover_cameras.py                 # auto-detect subnet
     python3 scripts/discover_cameras.py --subnet 192.168.0.0/24 --sadp-wait 15
@@ -28,9 +30,12 @@ from heimdall_vision.showcase.discovery import discover_cameras, format_report, 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Discover IP cameras on the LAN.")
+    parser = argparse.ArgumentParser(
+        description="Discover IP cameras on the LAN.",
+        epilog="Do not run this CLI while the showcase server is also discovering; both contend for SADP UDP 37020.",
+    )
     parser.add_argument("--subnet", help="CIDR to sweep, e.g. 192.168.0.0/24")
-    parser.add_argument("--sadp-wait", type=float, default=8.0, help="seconds to listen for Hikvision SADP broadcasts")
+    parser.add_argument("--sadp-wait", type=float, default=8.0, help="seconds to probe/listen for Hikvision SADP")
     parser.add_argument("--skip-sweep", action="store_true")
     args = parser.parse_args(argv)
 

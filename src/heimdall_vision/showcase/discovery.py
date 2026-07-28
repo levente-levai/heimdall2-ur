@@ -7,10 +7,12 @@ This module intentionally stays standard-library-only so the standalone
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 import socket
 import struct
 import subprocess
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -42,6 +44,8 @@ VENDOR_OUIS = {
 CAMERA_PORTS = (80, 554, 8000)
 SADP_PORT = 37020
 SADP_MULTICAST_ADDR = "239.255.255.250"
+LOGGER = logging.getLogger(__name__)
+_SADP_DISCOVERY_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,19 +176,20 @@ def onvif_discover(timeout: float = 4.0) -> set[str]:
 def sadp_listen(seconds: float, *, cidr: str | None = None) -> dict[str, dict[str, str]]:
     """Actively probe and listen for Hikvision SADP replies on UDP 37020."""
 
+    with _SADP_DISCOVERY_LOCK:
+        return _sadp_listen_unlocked(seconds, cidr=cidr)
+
+
+def _sadp_listen_unlocked(seconds: float, *, cidr: str | None = None) -> dict[str, dict[str, str]]:
+    """Run one SADP probe/listen cycle; callers must hold ``_SADP_DISCOVERY_LOCK``."""
+
     results: dict[str, dict[str, str]] = {}
     probe = _sadp_probe()
     destinations = _sadp_destinations(cidr)
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4)
-        try:
-            sock.bind(("", SADP_PORT))
-            mreq = struct.pack("4sl", socket.inet_aton(SADP_MULTICAST_ADDR), socket.INADDR_ANY)
-            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
-        except OSError:
-            return results
+    sock = _open_sadp_socket()
+    if sock is None:
+        return results
+    with sock:
         deadline = time.monotonic() + max(seconds, 0.0)
         next_probe_at = time.monotonic()
         probe_count = 3 if seconds > 0 else 1
@@ -346,6 +351,49 @@ def _sadp_destinations(cidr: str | None) -> tuple[tuple[str, int], ...]:
             pass
     deduped = list(dict.fromkeys(addresses))
     return tuple((address, SADP_PORT) for address in deduped)
+
+
+def _open_sadp_socket() -> socket.socket | None:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        reuse_port = getattr(socket, "SO_REUSEPORT", None)
+        if reuse_port is not None:
+            try:
+                sock.setsockopt(socket.SOL_SOCKET, reuse_port, 1)
+            except OSError as exc:
+                LOGGER.debug("could not enable SADP SO_REUSEPORT: %s", exc)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4)
+        try:
+            sock.bind(("", SADP_PORT))
+        except OSError as bind_error:
+            LOGGER.warning(
+                "could not bind SADP UDP %s; falling back to an ephemeral source port, "
+                "so Hikvision broadcast replies to %s may be missed: %s",
+                SADP_PORT,
+                SADP_PORT,
+                bind_error,
+            )
+            try:
+                sock.bind(("", 0))
+            except OSError as fallback_error:
+                LOGGER.warning("could not open fallback SADP UDP socket; SADP discovery disabled: %s", fallback_error)
+                sock.close()
+                return None
+            # Degraded fallback: probes still go out and the warning is visible,
+            # but many Hikvision devices answer on UDP 37020, not this source port.
+            return sock
+        try:
+            mreq = struct.pack("4sl", socket.inet_aton(SADP_MULTICAST_ADDR), socket.INADDR_ANY)
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
+        except OSError as exc:
+            LOGGER.warning("could not join SADP multicast group; continuing with broadcast receive: %s", exc)
+        return sock
+    except OSError as exc:
+        LOGGER.warning("could not configure SADP UDP socket; SADP discovery disabled: %s", exc)
+        sock.close()
+        return None
 
 
 def _sadp_recv_timeout(*, deadline: float, next_probe_at: float, probes_left: int) -> float:
