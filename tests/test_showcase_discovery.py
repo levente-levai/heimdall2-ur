@@ -130,6 +130,22 @@ def test_sadp_listen_bind_failure_uses_degraded_fallback_and_still_sends_probe(
     assert sadp == {}
 
 
+def test_sadp_listen_ignores_self_echoed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_socket = _FakeSadpSocket(
+        replies=[
+            (
+                b'<Probe><Uuid>ignored</Uuid><Types>inquiry</Types></Probe>',
+                ("192.168.0.186", discovery.SADP_PORT),
+            )
+        ],
+    )
+    monkeypatch.setattr(discovery.socket, "socket", lambda _family, _kind: fake_socket)
+
+    sadp = sadp_listen(0, cidr="192.168.0.0/24")
+
+    assert sadp == {}
+
+
 def test_discover_cameras_passes_computed_cidr_to_sadp(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_cidrs: list[str | None] = []
     monkeypatch.setattr(discovery, "arp_table", lambda: {})

@@ -214,6 +214,8 @@ def _sadp_listen_unlocked(seconds: float, *, cidr: str | None = None) -> dict[st
             except (TimeoutError, OSError):
                 continue
             info = _parse_sadp_message(data)
+            if not info:
+                continue
             ip = _sadp_result_key(info, addr[0])
             results[ip] = {**results.get(ip, {}), **info}
     return results
