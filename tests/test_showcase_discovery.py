@@ -42,6 +42,33 @@ def test_normalize_candidates_merges_sources_and_sadp_metadata() -> None:
     assert cameras[1].open_ports == (554,)
 
 
+def test_normalize_candidates_normalizes_sadp_mac_for_vendor_fallback() -> None:
+    cameras = normalize_candidates(
+        alive=[],
+        arp={},
+        onvif=set(),
+        sadp={
+            "192.168.0.228": {
+                "IPv4Address": "192.168.0.228",
+                "MAC": "ac-b9-2f-92-3e-ed",
+                "Activated": "true",
+            }
+        },
+        port_probe=lambda _ip, _port: False,
+    )
+
+    assert len(cameras) == 1
+    assert cameras[0].mac == "ac:b9:2f:92:3e:ed"
+    assert cameras[0].vendor == "Hikvision"
+    assert cameras[0].to_api_record() == {
+        "host": "192.168.0.228",
+        "mac": "ac:b9:2f:92:3e:ed",
+        "model": "Hikvision",
+        "activated": True,
+    }
+    assert cameras[0].sadp["MAC"] == "ac-b9-2f-92-3e-ed"
+
+
 def test_format_report_keeps_legacy_cli_details() -> None:
     report = format_report(
         [

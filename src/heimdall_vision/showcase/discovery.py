@@ -260,7 +260,7 @@ def normalize_candidates(
     candidates = sorted(set(alive) | onvif | set(sadp), key=_ip_sort_key)
     cameras: list[CameraCandidate] = []
     for ip in candidates:
-        mac = (sadp.get(ip, {}).get("MAC") or arp.get(ip, "")).lower()
+        mac = _normalize_mac(sadp.get(ip, {}).get("MAC") or arp.get(ip, ""))
         vendor = VENDOR_OUIS.get(mac[:8], "")
         open_ports = tuple(port for port in CAMERA_PORTS if port_probe(ip, port))
         is_camera = bool(vendor) or 554 in open_ports or ip in onvif or ip in sadp
@@ -333,6 +333,10 @@ def _activated_value(raw: str | None) -> bool | None:
     if raw is None or raw == "":
         return None
     return raw.lower() == "true"
+
+
+def _normalize_mac(raw: str) -> str:
+    return raw.strip().lower().replace("-", ":")
 
 
 def _sadp_probe() -> bytes:
